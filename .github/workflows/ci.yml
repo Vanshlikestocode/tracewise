@@ -46,6 +46,7 @@ jobs:
       - run: npm run lint
       - run: npx tsc --noEmit
       - run: node --experimental-strip-types src/lib/validation.test.ts
+      - run: node --experimental-transform-types src/lib/api.test.ts
       - run: npm run build
       - run: npm audit --omit=dev
 

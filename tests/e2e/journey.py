@@ -138,9 +138,21 @@ def main() -> int:
         page.get_by_role("button", name="Sign in").click()
         expect(page.get_by_text("Wrong email or password")).to_be_visible()
         page.get_by_label("Password", exact=True).fill(password)
+        # Simulate the live incident: the first login request's connection drops; the client must retry.
+        dropped = []
+
+        def drop_once(route):
+            if route.request.method == "POST" and not dropped:
+                dropped.append(1)
+                return route.abort("timedout")
+            return route.continue_()
+
+        page.route("**/api/auth/login", drop_once)
         page.get_by_role("button", name="Sign in").click()
         expect(page.locator("a[href^='/app/analyses/']").first).to_be_visible()
-        step("sign out, guard, bad login, sign in, data persisted", t)
+        assert dropped, "the dropped-connection simulation never triggered"
+        page.unroute("**/api/auth/login")
+        step("sign out, guard, bad login, sign in through a dropped connection, data persisted", t)
 
         t = time.time()
         mobile = browser.new_context(
@@ -154,9 +166,9 @@ def main() -> int:
         step("mobile landing", t)
         browser.close()
 
-    # The wrong-password step deliberately produces one 401 in the browser log.
-    expected_401 = [e for e in errors if "status of 401" in e]
-    real_errors = [e for e in errors if "favicon" not in e and e not in expected_401[:1]]
+    # Deliberate: one 401 from the wrong-password step, one timeout from the simulated dropped connection.
+    expected = [e for e in errors if "status of 401" in e][:1] + [e for e in errors if "ERR_TIMED_OUT" in e][:1]
+    real_errors = [e for e in errors if "favicon" not in e and e not in expected]
     if real_errors:
         print("console errors:", *real_errors, sep="\n  ")
         return 1

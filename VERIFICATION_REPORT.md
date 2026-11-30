@@ -154,3 +154,20 @@ The full journey (register, log in, upload, AI scoring, storage, display, retrie
 ## Process note
 
 A first cut of the API was deployed to Vercel early to probe the serverless configuration, before this verification was complete. The independent review then found issues in that build. It was replaced by the fixed build only after every layer above had passed. Future projects deploy only after the full gate passes.
+
+## Addendum, 2026-11-30 (post-launch fixes)
+
+**CI failures on GitHub.** There were two causes, both reproduced and fixed by running every CI job from a fresh clone with Python 3.12 before pushing.
+1. The root `.gitignore` rule `data/` also matched `frontend/src/data/`, so two JSON files the landing page imports were never committed. It worked locally and on Vercel (the CLI uploads local files) but failed `tsc` on a clean checkout. The rule is now anchored as `/data/`.
+2. The e2e readiness probe (`wait-on`) uses `HEAD`, and FastAPI answers 405 to `HEAD` on a GET route, so the probe would have timed out. It now uses `http-get://`. Dependabot updates are grouped so react and react-dom move together.
+
+Result: CI on `main` passes. python, frontend and e2e are all green.
+
+**Live login "Can't reach the Tracewise API".** The Vercel logs show the CORS preflight succeeded on a cold instance (3.5 s), and the login POST never reached Vercel: no edge or function record exists. The browser reported `net::ERR_TIMED_OUT`. That is a transient connection drop, made worse by slow cold starts. Fixes:
+- The client has a 25 s timeout and retries once on network failure, only for calls that are safe to repeat (GETs, login, email check). Writes such as signup, uploads and PATCH are never sent twice.
+- The error message is now user-facing rather than "Is the backend running?".
+- Hosted instances no longer import or run Alembic at cold start. Migrations are a deploy step (see the README), verified against Postgres in Docker and run against Neon before this deploy (already at head).
+
+Tests: 6 new client tests (`src/lib/api.test.ts`, added to CI). A new e2e step aborts the first login request and requires the sign-in to succeed anyway. It passes on the production build (twice) and on live.
+
+**Vercel DDoS mitigation during testing.** Repeated live e2e runs plus an 80-request connectivity check from one IP pushed the web app to about 980 requests in an hour. Vercel's platform `sys_dos_mitigation` then served its "Security Checkpoint" to this machine's IP: 6 challenges, 3 failed by headless Chrome. The API was never challenged. The deployed build passed the full live journey once before the checkpoint started. Later live runs were blocked by the checkpoint, not by app failures. From now on, live verification is one or two runs per deploy, and CI e2e runs against local servers.

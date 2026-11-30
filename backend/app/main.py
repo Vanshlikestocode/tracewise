@@ -31,7 +31,7 @@ from tracewise_engine.brief import OLLAMA_MODEL, OLLAMA_URL, generate_brief  # n
 from tracewise_engine.pipeline import DEFAULT_ARTIFACTS, AnalysisTooLarge, Engine  # noqa: E402
 
 from .auth import DUMMY_HASH, clear_attempts, client_ip, current_user, hash_password, issue_token, throttle, verify_password  # noqa: E402
-from .db import Analysis, Incident, SessionLocal, User, now  # noqa: E402
+from .db import HOSTED, Analysis, Incident, SessionLocal, User, now  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("tracewise")
@@ -45,6 +45,11 @@ ARTIFACTS = Path(os.environ.get("ARTIFACTS_DIR", DEFAULT_ARTIFACTS))
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    # Serverless: migrations are a deploy step (`alembic upgrade head`), not cold-start work. Running them
+    # on every new instance added seconds to the first request and races between concurrent instances.
+    if HOSTED and os.environ.get("RUN_MIGRATIONS_ON_STARTUP", "").lower() not in {"1", "true", "yes"}:
+        yield
+        return
     from alembic import command
     from alembic.config import Config
 

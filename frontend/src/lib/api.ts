@@ -137,16 +137,41 @@ export const token = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 };
 
+// Safe to send twice: reads, plus auth calls whose repeat changes nothing (login, email check).
+const RETRYABLE_POST = /^\/api\/auth\/(login|validate-email)$/;
+export const NETWORK_ERROR = "Couldn't reach Tracewise. Check your connection and try again; the server may have been waking up.";
+
+function timeoutFor(path: string, init: RequestInit): number {
+  // Uploads analyse in-request and briefs wait on the LLM; everything else should be quick.
+  return init.body instanceof FormData || path.endsWith("/brief") ? 120_000 : 25_000;
+}
+
+async function send(url: string, init: RequestInit, ms: number): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, { ...init, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const t = token.get();
   if (t) headers.set("Authorization", `Bearer ${t}`);
   if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
-  let res: Response;
-  try {
-    res = await fetch(`${API_URL}${path}`, { ...init, headers });
-  } catch {
-    throw new ApiError(0, "Can't reach the Tracewise API. Is the backend running?");
+  const method = (init.method ?? "GET").toUpperCase();
+  const attempts = method === "GET" || RETRYABLE_POST.test(path.split("?")[0]) ? 2 : 1;
+  let res: Response | undefined;
+  for (let i = 0; !res; i++) {
+    try {
+      res = await send(`${API_URL}${path}`, { ...init, headers }, timeoutFor(path, init));
+    } catch {
+      // A dropped or timed-out connection (never an HTTP error): retry once if the call is safe to repeat.
+      if (i + 1 >= attempts) throw new ApiError(0, NETWORK_ERROR);
+      await new Promise((r) => setTimeout(r, 800));
+    }
   }
   if (res.status === 401 && t) {
     token.clear();

@@ -156,6 +156,13 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs lint, the tests
 
 - **Frontend:** a Vercel project rooted at `frontend/`, with `NEXT_PUBLIC_API_URL` pointing at the API.
 - **API:** a Vercel project at the repository root (`api/index.py` and `vercel.json`), backed by Neon Postgres, with `SYNC_ANALYSIS=1`. The same code also runs from the `Dockerfile`, as a non-root user with a health check.
+- **Migrations on serverless** are a deploy step, not cold-start work. Before deploying a schema change, run:
+  ```bash
+  vercel env pull .vercel/.env.production.local --environment production
+  set -a; . .vercel/.env.production.local; set +a
+  cd backend && DATABASE_URL="$DATABASE_URL_UNPOOLED" ../.venv/bin/alembic upgrade head
+  ```
+  Docker and local runs still migrate on startup. Set `RUN_MIGRATIONS_ON_STARTUP=1` to force that on a hosted instance.
 
 ## Known limitations
 
