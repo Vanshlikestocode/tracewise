@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tracewise: visual directions</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Inter+Tight:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "IBM Plex Sans", system-ui, sans-serif; background: #e9e7e2; color: #111; padding: 28px; }
+  h1.page { font: 600 15px/1.4 "IBM Plex Mono", monospace; letter-spacing: .04em; margin-bottom: 18px; color: #555; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+  .label { font: 500 13px/1.4 "IBM Plex Mono", monospace; margin-bottom: 8px; color: #333; }
+  .label b { color: #000; }
+  .frame { border-radius: 10px; overflow: clip; border: 1px solid #0002; height: 640px; display: flex; flex-direction: column; }
+  .nav { display: flex; align-items: center; gap: 14px; padding: 14px 22px; font-size: 12.5px; }
+  .nav .sp { margin-left: auto; }
+  .hero { padding: 34px 22px 18px; }
+  .hero h2 { font-size: 38px; line-height: 1.02; letter-spacing: -.02em; }
+  .hero p { font-size: 13.5px; line-height: 1.55; margin-top: 14px; max-width: 34ch; }
+  .btns { display: flex; gap: 10px; margin-top: 20px; }
+  .btn { padding: 9px 14px; font-size: 13px; font-weight: 500; }
+  .log { margin: 6px 22px 0; font: 11px/1.85 "IBM Plex Mono", monospace; padding: 10px 12px; }
+  .log div { white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+  .inc { margin: 14px 22px 0; display: flex; align-items: center; gap: 10px; padding: 11px 12px; font-size: 12px; }
+  .inc .t { font: 11.5px "IBM Plex Mono", monospace; white-space: nowrap; overflow: clip; text-overflow: ellipsis; flex: 1; min-width: 0; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 14px 22px 0; }
+  .stats div { padding: 10px 12px; font-size: 11px; }
+  .stats b { display: block; font: 600 20px "IBM Plex Mono", monospace; margin-top: 3px; }
+
+  /* A: Instrument panel: warm graphite, paper text, one amber signal, hard rules, no glow */
+  .a { background: #141311; color: #ece8df; }
+  .a .nav { border-bottom: 1px solid #2c2a26; }
+  .a .logo { font: 600 13px "IBM Plex Mono", monospace; letter-spacing: .06em; }
+  .a .hero h2 { font-family: "IBM Plex Sans"; font-weight: 600; }
+  .a .hero h2 span { color: #ffb020; }
+  .a .hero p { color: #a8a296; }
+  .a .btn.p { background: #ffb020; color: #141311; } .a .btn.s { border: 1px solid #3a3731; color: #ece8df; }
+  .a .log { border: 1px solid #2c2a26; background: #0f0e0c; color: #8c877c; }
+  .a .log .x { color: #ffb020; background: #ffb0201a; }
+  .a .inc { border: 1px solid #2c2a26; } .a .sev { color: #141311; background: #ffb020; padding: 1px 6px; font: 600 10px "IBM Plex Mono"; }
+  .a .stats { border: 1px solid #2c2a26; } .a .stats div + div { border-left: 1px solid #2c2a26; } .a .stats div { color: #8c877c; } .a .stats b { color: #ece8df; }
+
+  /* B: Incident report on paper: light, ink, one red, editorial serif (upright), print-like */
+  .b { background: #f7f5f0; color: #16130f; }
+  .b .nav { border-bottom: 1px solid #16130f; }
+  .b .logo { font: 500 16px "Newsreader", serif; }
+  .b .hero h2 { font-family: "Newsreader", serif; font-weight: 400; font-size: 42px; }
+  .b .hero h2 span { color: #c8102e; }
+  .b .hero p { color: #4d463d; }
+  .b .btn.p { background: #16130f; color: #f7f5f0; } .b .btn.s { border: 1px solid #16130f; }
+  .b .log { border-top: 1px solid #16130f; border-bottom: 1px solid #16130f; color: #6b645a; background: #fffdf8; }
+  .b .log .x { color: #c8102e; }
+  .b .inc { border-bottom: 1px solid #d8d2c6; } .b .sev { color: #c8102e; border: 1px solid #c8102e; padding: 0 5px; font: 500 10px "IBM Plex Mono"; }
+  .b .stats div { border-top: 2px solid #16130f; color: #6b645a; } .b .stats div + div { margin-left: 10px; } .b .stats b { color: #16130f; font-family: "Newsreader"; font-weight: 500; font-size: 24px; }
+
+  /* C: Swiss signal: white, black grotesk, International orange, strict grid */
+  .c { background: #ffffff; color: #0a0a0a; }
+  .c .nav { border-bottom: 2px solid #0a0a0a; }
+  .c .logo { font: 700 14px "Inter Tight", sans-serif; letter-spacing: -.01em; }
+  .c .hero h2 { font-family: "Inter Tight"; font-weight: 700; font-size: 40px; letter-spacing: -.035em; }
+  .c .hero h2 span { color: #ff4f00; }
+  .c .hero p { color: #3d3d3d; }
+  .c .btn.p { background: #ff4f00; color: #fff; } .c .btn.s { border: 2px solid #0a0a0a; }
+  .c .log { background: #0a0a0a; color: #9a9a9a; }
+  .c .log .x { color: #ff4f00; }
+  .c .inc { border: 2px solid #0a0a0a; } .c .sev { background: #ff4f00; color: #fff; padding: 1px 6px; font: 700 10px "Inter Tight"; text-transform: uppercase; }
+  .c .stats { border: 2px solid #0a0a0a; } .c .stats div + div { border-left: 2px solid #0a0a0a; } .c .stats b { font-family: "Inter Tight"; font-weight: 700; }
+</style>
+</head>
+<body>
+<h1 class="page">TRACEWISE: THREE DIRECTIONS AWAY FROM THE "AI GRADIENT" LOOK (same content, real data)</h1>
+<div class="grid">
+  <section>
+    <div class="label"><b>A · Instrument panel</b>: warm graphite, one amber signal, hard rules, no glow</div>
+    <div class="frame a">
+      <div class="nav"><span class="logo">TRACEWISE</span><span>How it works</span><span>Results</span><span class="sp">Sign in</span></div>
+      <div class="hero"><h2>Find the incident<br><span>in the noise.</span></h2>
+        <p>Learns how your sessions normally unfold, then ranks the ones that didn't.</p>
+        <div class="btns"><span class="btn p">Analyze a log</span><span class="btn s">See the evaluation</span></div></div>
+      <div class="log"><div>081111 041757 INFO dfs.DataNode$DataXceiver: Receiving block blk_24227…</div><div class="x">081111 054021 INFO dfs.DataNode$DataXceiver: writeBlock blk_51927… exception</div><div>081111 041759 INFO dfs.DataNode$PacketResponder: Received block…</div></div>
+      <div class="stats"><div>Sessions<b>1,340</b></div><div>Anomalous<b>35</b></div><div>AUC-PR<b>0.922</b></div></div>
+      <div class="inc"><span class="sev">HIGH</span><span class="t">writeBlock &lt;BLK&gt; received exception java.io.IOException</span><span>5</span></div>
+    </div>
+  </section>
+  <section>
+    <div class="label"><b>B · Incident report</b>: paper and ink, one red, upright editorial serif</div>
+    <div class="frame b">
+      <div class="nav"><span class="logo">Tracewise</span><span>How it works</span><span>Results</span><span class="sp">Sign in</span></div>
+      <div class="hero"><h2>Find the incident <span>in the noise.</span></h2>
+        <p>Learns how your sessions normally unfold, then ranks the ones that didn't.</p>
+        <div class="btns"><span class="btn p">Analyze a log</span><span class="btn s">See the evaluation</span></div></div>
+      <div class="log"><div>081111 041757 INFO dfs.DataNode$DataXceiver: Receiving block blk_24227…</div><div class="x">081111 054021 INFO dfs.DataNode$DataXceiver: writeBlock blk_51927… exception</div><div>081111 041759 INFO dfs.DataNode$PacketResponder: Received block…</div></div>
+      <div class="stats"><div>Sessions<b>1,340</b></div><div>Anomalous<b>35</b></div><div>AUC-PR<b>0.922</b></div></div>
+      <div class="inc"><span class="sev">high</span><span class="t">writeBlock &lt;BLK&gt; received exception java.io.IOException</span><span>5</span></div>
+    </div>
+  </section>
+  <section>
+    <div class="label"><b>C · Swiss signal</b>: white, black grotesk, International orange</div>
+    <div class="frame c">
+      <div class="nav"><span class="logo">Tracewise</span><span>How it works</span><span>Results</span><span class="sp">Sign in</span></div>
+      <div class="hero"><h2>Find the incident <span>in the noise.</span></h2>
+        <p>Learns how your sessions normally unfold, then ranks the ones that didn't.</p>
+        <div class="btns"><span class="btn p">Analyze a log</span><span class="btn s">See the evaluation</span></div></div>
+      <div class="log"><div>081111 041757 INFO dfs.DataNode$DataXceiver: Receiving block blk_24227…</div><div class="x">081111 054021 INFO dfs.DataNode$DataXceiver: writeBlock blk_51927… exception</div><div>081111 041759 INFO dfs.DataNode$PacketResponder: Received block…</div></div>
+      <div class="stats"><div>Sessions<b>1,340</b></div><div>Anomalous<b>35</b></div><div>AUC-PR<b>0.922</b></div></div>
+      <div class="inc"><span class="sev">High</span><span class="t">writeBlock &lt;BLK&gt; received exception java.io.IOException</span><span>5</span></div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

@@ -37,7 +37,7 @@ export function LogStream({ rows = 13 }: { rows?: number }) {
     Math.floor(cursor / deck.length) * perCycle + deck.slice(0, cursor % deck.length).filter((r) => r.anomalous).length;
 
   return (
-    <div className="card relative overflow-hidden font-mono text-[11.5px] leading-[1.9] shadow-[0_40px_120px_-40px_rgba(94,234,212,0.25)]">
+    <div className="card relative overflow-clip font-mono text-[11.5px] leading-[1.9]">
       <div className="flex items-center gap-2 border-b border-line px-4 py-2.5 text-faint">
         <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]/80" />
         <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]/80" />
@@ -47,7 +47,7 @@ export function LogStream({ rows = 13 }: { rows?: number }) {
           <span className="h-1.5 w-1.5 rounded-full bg-signal animate-pulse" /> scoring live
         </span>
       </div>
-      <div className="relative h-[290px] overflow-hidden px-4 py-2">
+      <div className="relative h-[290px] overflow-clip px-4 py-2">
         <AnimatePresence initial={false}>
           {visible.map((r, i) => (
             <motion.div
@@ -78,7 +78,7 @@ export function LogStream({ rows = 13 }: { rows?: number }) {
         </AnimatePresence>
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-transparent via-signal/10 to-transparent"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-signal/40"
           style={{ animation: "scan 3.6s cubic-bezier(.5,0,.5,1) infinite" }}
         />
       </div>

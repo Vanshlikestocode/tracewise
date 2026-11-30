@@ -77,7 +77,7 @@ export function OverviewView() {
 
   return (
     <>
-      <PageHeader eyebrow="Workspace" title={<>Incident <span className="italic text-muted">radar</span></>} />
+      <PageHeader eyebrow="Workspace" title={<>Incident <span className="text-muted">radar</span></>} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((s, i) => (
@@ -114,17 +114,11 @@ export function OverviewView() {
           setDrag(false);
           uploadFile(e.dataTransfer.files[0]);
         }}
-        animate={{ scale: drag ? 1.01 : 1, borderColor: drag ? "rgba(94,234,212,0.6)" : "rgba(29,33,43,1)" }}
-        className="relative mt-8 overflow-hidden rounded-2xl border border-dashed bg-surface/60 p-8"
+        animate={{ scale: drag ? 1.01 : 1, borderColor: drag ? "rgba(127,179,184,0.7)" : "rgba(33,49,57,1)" }}
+        className="relative mt-8 overflow-clip rounded-lg border border-dashed bg-surface/60 p-8"
       >
-        <motion.div
-          aria-hidden
-          className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[radial-gradient(closest-side,rgba(94,234,212,0.12),transparent)]"
-          animate={{ scale: drag ? 1.6 : [1, 1.15, 1] }}
-          transition={drag ? { duration: 0.4 } : { duration: 6, repeat: Infinity }}
-        />
         <div className="relative flex flex-wrap items-center gap-6">
-          <motion.div animate={{ y: drag ? -6 : [0, -4, 0] }} transition={drag ? {} : { duration: 3, repeat: Infinity }} className="rounded-2xl border border-line bg-raised p-4">
+          <motion.div animate={{ y: drag ? -6 : [0, -4, 0] }} transition={drag ? {} : { duration: 3, repeat: Infinity }} className="rounded-lg border border-line bg-raised p-4">
             <UploadCloud className="h-7 w-7 text-signal" />
           </motion.div>
           <div className="min-w-0 flex-1">
@@ -139,7 +133,7 @@ export function OverviewView() {
             <button
               disabled={uploading}
               onClick={() => input.current?.click()}
-              className="flex items-center gap-2 rounded-xl border border-line bg-raised px-4 py-2.5 text-sm hover:border-faint disabled:opacity-50"
+              className="flex items-center gap-2 rounded-md border border-line bg-raised px-4 py-2.5 text-sm hover:border-faint disabled:opacity-50"
             >
               <FileText className="h-4 w-4" /> Choose file
             </button>
@@ -150,7 +144,7 @@ export function OverviewView() {
                 f.append("use_sample", "true");
                 start(f);
               }}
-              className="flex items-center gap-2 rounded-xl bg-signal px-4 py-2.5 text-sm font-medium text-ink disabled:opacity-50"
+              className="flex items-center gap-2 rounded-md bg-signal px-4 py-2.5 text-sm font-medium text-ink disabled:opacity-50"
             >
               {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FlaskConical className="h-4 w-4" />}
               Run demo sample

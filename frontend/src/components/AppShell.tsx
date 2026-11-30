@@ -96,7 +96,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="flex items-center gap-3 px-2">
-            <div className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-signal to-violet text-sm font-semibold text-ink">
+            <div className="grid h-8 w-8 place-items-center rounded-full bg-deep text-sm font-semibold text-fg">
               {user?.name.slice(0, 1).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1 text-sm">
@@ -176,5 +176,5 @@ export function ErrorState({ message, retry }: { message: string; retry?: () => 
 
 export function SeverityBadge({ severity }: { severity: "high" | "medium" | "low" }) {
   const cls = { high: "bg-ember/15 text-ember ring-ember/30", medium: "bg-amber/15 text-amber ring-amber/30", low: "bg-signal/10 text-signal ring-signal/25" }[severity];
-  return <span className={clsx("rounded-full px-2.5 py-0.5 text-xs ring-1", cls)}>{severity}</span>;
+  return <span className={clsx("rounded-md px-2.5 py-0.5 text-xs ring-1", cls)}>{severity}</span>;
 }

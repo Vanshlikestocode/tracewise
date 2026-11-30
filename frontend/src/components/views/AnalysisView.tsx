@@ -12,8 +12,8 @@ import { ErrorState, PageHeader, SeverityBadge, useApi } from "../AppShell";
 import { AnimatedNumber } from "../motion";
 
 const tooltipStyle = {
-  contentStyle: { background: "#12151c", border: "1px solid #1d212b", borderRadius: 12, fontSize: 12 },
-  labelStyle: { color: "#8b91a1" },
+  contentStyle: { background: "#131d24", border: "1px solid #213139", borderRadius: 12, fontSize: 12 },
+  labelStyle: { color: "#a3b2b0" },
 };
 
 function Processing({ status }: { status: string }) {
@@ -31,7 +31,7 @@ function Processing({ status }: { status: string }) {
             key={r}
             className="absolute inset-0 rounded-full border border-signal/40"
             style={{ scale: 1 - r * 0.22 }}
-            animate={{ rotate: r % 2 ? -360 : 360, borderTopColor: ["rgba(94,234,212,1)", "rgba(167,139,250,1)", "rgba(94,234,212,1)"] }}
+            animate={{ rotate: r % 2 ? -360 : 360, borderTopColor: ["rgba(127,179,184,1)", "rgba(234,220,200,1)", "rgba(127,179,184,1)"] }}
             transition={{ duration: 2.4 + r, repeat: Infinity, ease: "linear" }}
           />
         ))}
@@ -111,7 +111,7 @@ export function AnalysisView() {
         Processed in {s.processing_ms} ms · alert threshold −ln p &gt; {thr.toFixed(2)} (a session rarer than about 1 in {Math.round(Math.exp(thr)).toLocaleString()} normal ones)
       </p>
 
-      <div className="mt-8 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+      <div className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="card p-5">
           <h3 className="text-sm font-medium">Volume and anomalous sessions over time</h3>
           <div className="mt-4 h-60">
@@ -120,21 +120,21 @@ export function AnalysisView() {
                 <AreaChart data={timeline}>
                   <defs>
                     <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0" stopColor="#5eead4" stopOpacity={0.35} />
-                      <stop offset="1" stopColor="#5eead4" stopOpacity={0} />
+                      <stop offset="0" stopColor="#7fb3b8" stopOpacity={0.35} />
+                      <stop offset="1" stopColor="#7fb3b8" stopOpacity={0} />
                     </linearGradient>
                     <linearGradient id="ga" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0" stopColor="#ff6b3d" stopOpacity={0.6} />
-                      <stop offset="1" stopColor="#ff6b3d" stopOpacity={0} />
+                      <stop offset="0" stopColor="#d9702e" stopOpacity={0.6} />
+                      <stop offset="1" stopColor="#d9702e" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid stroke="#1d212b" vertical={false} />
-                  <XAxis dataKey="minute" stroke="#5a6070" fontSize={11} tickLine={false} minTickGap={40} />
-                  <YAxis yAxisId="l" stroke="#5a6070" fontSize={11} tickLine={false} axisLine={false} width={44} />
-                  <YAxis yAxisId="a" orientation="right" stroke="#ff6b3d" fontSize={11} tickLine={false} axisLine={false} width={28} allowDecimals={false} />
+                  <CartesianGrid stroke="#213139" vertical={false} />
+                  <XAxis dataKey="minute" stroke="#667a7c" fontSize={11} tickLine={false} minTickGap={40} />
+                  <YAxis yAxisId="l" stroke="#667a7c" fontSize={11} tickLine={false} axisLine={false} width={44} />
+                  <YAxis yAxisId="a" orientation="right" stroke="#d9702e" fontSize={11} tickLine={false} axisLine={false} width={28} allowDecimals={false} />
                   <Tooltip {...tooltipStyle} />
-                  <Area yAxisId="l" type="monotone" dataKey="lines" stroke="#5eead4" fill="url(#gl)" strokeWidth={1.5} animationDuration={1400} />
-                  <Area yAxisId="a" type="stepAfter" dataKey="anomalies" stroke="#ff6b3d" fill="url(#ga)" strokeWidth={1.5} animationDuration={1800} />
+                  <Area yAxisId="l" type="monotone" dataKey="lines" stroke="#7fb3b8" fill="url(#gl)" strokeWidth={1.5} animationDuration={1400} />
+                  <Area yAxisId="a" type="stepAfter" dataKey="anomalies" stroke="#d9702e" fill="url(#ga)" strokeWidth={1.5} animationDuration={1800} />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
@@ -147,14 +147,14 @@ export function AnalysisView() {
           <div className="mt-4 h-60">
             <ResponsiveContainer>
               <BarChart data={a.score_histogram}>
-                <CartesianGrid stroke="#1d212b" vertical={false} />
-                <XAxis dataKey="from" stroke="#5a6070" fontSize={11} tickLine={false} />
-                <YAxis scale="log" domain={[0.8, "auto"]} allowDataOverflow stroke="#5a6070" fontSize={11} tickLine={false} axisLine={false} width={40} />
+                <CartesianGrid stroke="#213139" vertical={false} />
+                <XAxis dataKey="from" stroke="#667a7c" fontSize={11} tickLine={false} />
+                <YAxis scale="log" domain={[0.8, "auto"]} allowDataOverflow stroke="#667a7c" fontSize={11} tickLine={false} axisLine={false} width={40} />
                 <Tooltip {...tooltipStyle} formatter={(v) => [v, "sessions"]} labelFormatter={(l) => `score ≥ ${l}`} />
-                <ReferenceLine x={a.score_histogram.find((h) => h.above_threshold)?.from} stroke="#ff6b3d" strokeDasharray="4 4" />
+                <ReferenceLine x={a.score_histogram.find((h) => h.above_threshold)?.from} stroke="#d9702e" strokeDasharray="4 4" />
                 <Bar dataKey="count" radius={[4, 4, 0, 0]} animationDuration={1200}>
                   {a.score_histogram.map((h, i) => (
-                    <Cell key={i} fill={h.above_threshold ? "#ff6b3d" : "#2a3140"} />
+                    <Cell key={i} fill={h.above_threshold ? "#d9702e" : "#2e6f73"} />
                   ))}
                 </Bar>
               </BarChart>
@@ -166,7 +166,7 @@ export function AnalysisView() {
 
       <div className="mt-10 flex flex-wrap items-center gap-3">
         <h2 className="text-lg font-medium">Incidents</h2>
-        <div className="ml-auto flex rounded-xl border border-line bg-surface p-1 text-sm">
+        <div className="ml-auto flex rounded-md border border-line bg-surface p-1 text-sm">
           {(["all", "high", "medium", "low"] as const).map((k) => (
             <button key={k} onClick={() => setSev(k)} className="relative rounded-lg px-3 py-1.5 capitalize">
               {sev === k && <motion.span layoutId="sev-pill" className="absolute inset-0 rounded-lg bg-raised" />}
@@ -222,7 +222,7 @@ export function AnalysisView() {
           <tbody>
             {a.templates.slice(0, 25).map((t) => (
               <tr key={t.id} className="border-b border-line/60 last:border-0 hover:bg-raised/50">
-                <td className={clsx("px-4 py-2.5 font-mono", t.id.startsWith("N") ? "text-violet" : "text-muted")}>{t.id}</td>
+                <td className={clsx("px-4 py-2.5 font-mono", t.id.startsWith("N") ? "text-ember" : "text-muted")}>{t.id}</td>
                 <td className="max-w-xl truncate px-4 py-2.5 font-mono text-[12px]" title={t.template}>{t.template}</td>
                 <td className="px-4 py-2.5 text-right font-mono tabular-nums">{t.count.toLocaleString()}</td>
                 <td className="px-4 py-2.5">

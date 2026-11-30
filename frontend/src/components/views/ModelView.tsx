@@ -15,7 +15,7 @@ const LABELS: Record<string, string> = {
   unseen_template_rule: "Rule: any unseen template",
   supervised_reference: "Supervised logistic regression (reference)",
 };
-const COLORS: Record<string, string> = { tracewise_fused: "#5eead4", deeplog_lstm: "#a78bfa", pca_spe: "#ffc857" };
+const COLORS: Record<string, string> = { tracewise_fused: "#7fb3b8", deeplog_lstm: "#eadcc8", pca_spe: "#c9a66b" };
 
 export function ModelView() {
   const { data, error, reload } = useApi<ModelCard>("/api/model");
@@ -29,7 +29,7 @@ export function ModelView() {
 
   return (
     <>
-      <PageHeader eyebrow="Model card" title={<>What the model <span className="italic text-muted">actually</span> scores</>} />
+      <PageHeader eyebrow="Model card" title={<>What the model <span className="text-muted">actually</span> scores</>} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           ["Test AUC-PR", fused.test_auc_pr ?? 0, 3],
@@ -55,13 +55,13 @@ export function ModelView() {
         <div className="mt-4 h-80">
           <ResponsiveContainer>
             <LineChart data={series}>
-              <CartesianGrid stroke="#1d212b" />
-              <XAxis dataKey="recall" type="number" domain={[0, 1]} stroke="#5a6070" fontSize={11} label={{ value: "recall", position: "insideBottom", offset: -2, fill: "#5a6070", fontSize: 11 }} />
-              <YAxis domain={[0, 1]} stroke="#5a6070" fontSize={11} width={36} />
-              <Tooltip contentStyle={{ background: "#12151c", border: "1px solid #1d212b", borderRadius: 12, fontSize: 12 }} />
+              <CartesianGrid stroke="#213139" />
+              <XAxis dataKey="recall" type="number" domain={[0, 1]} stroke="#667a7c" fontSize={11} label={{ value: "recall", position: "insideBottom", offset: -2, fill: "#667a7c", fontSize: 11 }} />
+              <YAxis domain={[0, 1]} stroke="#667a7c" fontSize={11} width={36} />
+              <Tooltip contentStyle={{ background: "#131d24", border: "1px solid #213139", borderRadius: 12, fontSize: 12 }} />
               <Legend wrapperStyle={{ fontSize: 12 }} formatter={(v) => LABELS[v] ?? v} />
               {Object.keys(pr_curves).map((k) => (
-                <Line key={k} dataKey={k} stroke={COLORS[k] ?? "#8b91a1"} dot={false} strokeWidth={k === "tracewise_fused" ? 2.5 : 1.5} connectNulls animationDuration={1600} />
+                <Line key={k} dataKey={k} stroke={COLORS[k] ?? "#a3b2b0"} dot={false} strokeWidth={k === "tracewise_fused" ? 2.5 : 1.5} connectNulls animationDuration={1600} />
               ))}
             </LineChart>
           </ResponsiveContainer>
@@ -69,7 +69,7 @@ export function ModelView() {
       </Reveal>
 
       <Reveal className="card mt-8 overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full whitespace-nowrap text-sm">
           <thead className="text-left text-xs text-faint">
             <tr className="border-b border-line">
               <th className="px-5 py-3 font-normal">Detector</th>
@@ -85,7 +85,7 @@ export function ModelView() {
               <tr key={k} className={clsx("border-b border-line/60 last:border-0", k === "tracewise_fused" && "bg-signal/5")}>
                 <td className="px-5 py-3">
                   <div className={clsx(k === "tracewise_fused" && "text-signal")}>{LABELS[k] ?? k}</div>
-                  {r.note && <div className="text-xs text-faint">{r.note}</div>}
+                  {r.note && <div className="max-w-sm whitespace-normal text-xs text-faint">{r.note}</div>}
                 </td>
                 <td className="px-3 py-3 text-right font-mono">{r.test_auc_pr?.toFixed(3) ?? "—"}</td>
                 <td className="px-3 py-3 text-right font-mono">{r.test.precision.toFixed(3)}</td>

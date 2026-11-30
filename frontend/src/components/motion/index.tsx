@@ -4,8 +4,6 @@ import {
   animate,
   motion,
   useInView,
-  useMotionTemplate,
-  useMotionValue,
   useReducedMotion,
   useSpring,
   type HTMLMotionProps,
@@ -52,32 +50,6 @@ export function AnimatedNumber({
     <span ref={ref} className={clsx("tabular-nums", className)}>
       {value == null ? "—" : (reduce ? value : shown).toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + suffix}
     </span>
-  );
-}
-
-/** Radial glow that follows the pointer inside its box. */
-export function Spotlight({ className, color = "94 234 212" }: { className?: string; color?: string }) {
-  const x = useMotionValue(-400);
-  const y = useMotionValue(-400);
-  const bg = useMotionTemplate`radial-gradient(520px circle at ${x}px ${y}px, rgb(${color} / 0.10), transparent 60%)`;
-  return (
-    <motion.div
-      aria-hidden
-      className={clsx("pointer-events-none absolute inset-0", className)}
-      style={{ background: bg }}
-      ref={(el) => {
-        // Listen on the parent so the overlay never blocks clicks.
-        const parent = el?.parentElement;
-        if (!parent) return;
-        const move = (e: PointerEvent) => {
-          const r = parent.getBoundingClientRect();
-          x.set(e.clientX - r.left);
-          y.set(e.clientY - r.top);
-        };
-        parent.addEventListener("pointermove", move);
-        return () => parent.removeEventListener("pointermove", move);
-      }}
-    />
   );
 }
 
@@ -143,7 +115,7 @@ export function WordsIn({ text, className, delay = 0 }: { text: string; classNam
   return (
     <span className={className}>
       {text.split(" ").map((w, i) => (
-        <span key={i} className="inline-block overflow-hidden align-bottom pb-[0.08em]">
+        <span key={i} className="inline-block overflow-clip align-bottom pb-[0.08em]">
           <motion.span
             className="inline-block"
             initial={{ y: "110%", rotate: 4 }}

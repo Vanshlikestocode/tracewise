@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
-import { ArrowLeft, Bot, Check, Loader2, Sparkles, X } from "lucide-react";
+import { ArrowLeft, Bot, Check, Loader2, RefreshCw, X } from "lucide-react";
 import clsx from "clsx";
 import { api, type Brief, type Incident, type IncidentDetail, type Session } from "@/lib/api";
 import { ErrorState, PageHeader, SeverityBadge, useApi } from "../AppShell";
@@ -23,7 +23,7 @@ function Sequence({ session, dictionary }: { session: Session; dictionary: Recor
             <motion.button
               key={`${session.key}-${i}`}
               initial={{ opacity: 0, y: 8, scale: 0.8 }}
-              animate={f ? { opacity: 1, y: 0, scale: [1, 1.15, 1], boxShadow: ["0 0 0 rgba(255,107,61,0)", "0 0 22px rgba(255,107,61,0.6)", "0 0 8px rgba(255,107,61,0.3)"] } : { opacity: 1, y: 0, scale: 1 }}
+              animate={f ? { opacity: 1, y: 0, scale: [1, 1.15, 1], boxShadow: ["0 0 0 0 rgba(217,112,46,0)", "0 0 0 3px rgba(217,112,46,0.45)", "0 0 0 1px rgba(217,112,46,0.6)"] } : { opacity: 1, y: 0, scale: 1 }}
               transition={{ delay: Math.min(i * 0.025, 1.2), duration: f ? 0.8 : 0.3 }}
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(null)}
@@ -49,7 +49,7 @@ function Sequence({ session, dictionary }: { session: Session; dictionary: Recor
       </div>
       <div className="space-y-4">
         {session.flags.map((f, i) => (
-          <motion.div key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + i * 0.1 }} className="rounded-xl border border-line bg-ink/50 p-4 text-sm">
+          <motion.div key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + i * 0.1 }} className="rounded-md border border-line bg-ink/50 p-4 text-sm">
             {f.kind === "order" ? (
               <>
                 <div>
@@ -61,7 +61,7 @@ function Sequence({ session, dictionary }: { session: Session; dictionary: Recor
                   {f.expected.map((x, j) => (
                     <div key={x.event} className="flex items-center gap-3 font-mono text-xs">
                       <span className="w-10 text-signal">{x.event}</span>
-                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-raised">
+                      <div className="h-1.5 flex-1 overflow-clip rounded-full bg-raised">
                         <motion.div initial={{ width: 0 }} animate={{ width: `${Math.max(x.p * 100, 1)}%` }} transition={{ delay: 0.5 + j * 0.1, duration: 0.9 }} className="h-full rounded-full bg-signal" />
                       </div>
                       <span className="w-14 text-right text-muted">p {x.p.toFixed(3)}</span>
@@ -100,13 +100,12 @@ function BriefPanel({ incident, onBrief }: { incident: IncidentDetail; onBrief: 
     }
   }
   return (
-    <div className="card relative overflow-hidden p-6">
-      <motion.div aria-hidden className="absolute -right-20 -top-20 h-56 w-56 rounded-full bg-[radial-gradient(closest-side,rgba(167,139,250,0.18),transparent)]" animate={{ scale: busy ? [1, 1.5, 1] : 1 }} transition={{ duration: 1.5, repeat: busy ? Infinity : 0 }} />
+    <div className="card relative overflow-clip p-6">
       <div className="relative flex items-center gap-3">
-        <Bot className="h-5 w-5 text-violet" />
+        <Bot className="h-5 w-5 text-muted" />
         <h3 className="font-medium">Incident brief</h3>
-        <button onClick={generate} disabled={busy} className="ml-auto flex items-center gap-2 rounded-lg border border-violet/40 bg-violet/10 px-3 py-1.5 text-sm text-violet hover:bg-violet/20 disabled:opacity-60">
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+        <button onClick={generate} disabled={busy} className="ml-auto flex items-center gap-2 rounded-md border border-line bg-raised px-3 py-1.5 text-sm text-fg hover:border-faint disabled:opacity-60">
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
           {b ? "Regenerate" : "Generate"}
         </button>
       </div>
@@ -178,7 +177,7 @@ export function IncidentView() {
       </div>
 
       <div className="mt-6 flex flex-wrap gap-3">
-        <div className="flex rounded-xl border border-line bg-surface p-1 text-sm" role="group" aria-label="Status">
+        <div className="flex rounded-md border border-line bg-surface p-1 text-sm" role="group" aria-label="Status">
           {(["open", "acknowledged", "resolved"] as const).map((s) => (
             <button key={s} onClick={() => patch({ status: s })} className="relative rounded-lg px-3 py-1.5 capitalize">
               {inc.status === s && <motion.span layoutId="status-pill" className="absolute inset-0 rounded-lg bg-raised ring-1 ring-line" />}
@@ -186,15 +185,15 @@ export function IncidentView() {
             </button>
           ))}
         </div>
-        <motion.button whileTap={{ scale: 0.95 }} onClick={() => patch({ verdict: "true_positive" })} className={clsx("flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm", inc.verdict === "true_positive" ? "border-signal/50 bg-signal/10 text-signal" : "border-line text-muted hover:text-fg")}>
+        <motion.button whileTap={{ scale: 0.95 }} onClick={() => patch({ verdict: "true_positive" })} className={clsx("flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm", inc.verdict === "true_positive" ? "border-signal/50 bg-signal/10 text-signal" : "border-line text-muted hover:text-fg")}>
           <Check className="h-4 w-4" /> Real incident
         </motion.button>
-        <motion.button whileTap={{ scale: 0.95 }} onClick={() => patch({ verdict: "false_positive" })} className={clsx("flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm", inc.verdict === "false_positive" ? "border-ember/50 bg-ember/10 text-ember" : "border-line text-muted hover:text-fg")}>
+        <motion.button whileTap={{ scale: 0.95 }} onClick={() => patch({ verdict: "false_positive" })} className={clsx("flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm", inc.verdict === "false_positive" ? "border-ember/50 bg-ember/10 text-ember" : "border-line text-muted hover:text-fg")}>
           <X className="h-4 w-4" /> False positive
         </motion.button>
       </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="card p-6">
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="font-medium">Session replay</h3>

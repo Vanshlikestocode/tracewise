@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { motion, useScroll, useTransform, useMotionValueEvent } from "motion/react";
 import { useRef, useState } from "react";
-import { ArrowRight, Binary, Brain, GitMerge, ListChecks, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Binary, Brain, GitMerge, ListChecks, ShieldCheck } from "lucide-react";
 import clsx from "clsx";
 import { Logo } from "./Logo";
 import { LogStream } from "./LogStream";
-import { AnimatedNumber, Magnetic, Reveal, Spotlight, Tilt, WordsIn } from "./motion";
+import { AnimatedNumber, Magnetic, Reveal, Tilt, WordsIn } from "./motion";
 import evalSummary from "@/data/eval-summary.json";
 
 const R = evalSummary.results as Record<string, { auc_pr: number | null; f1: number; precision: number; recall: number }>;
@@ -65,7 +65,7 @@ function Nav() {
         </div>
         <div className="ml-auto flex items-center gap-3 text-sm">
           <Link href="/login" className="px-3 py-2 text-muted hover:text-fg transition-colors">Sign in</Link>
-          <Link href="/signup" className="rounded-full bg-fg px-4 py-2 font-medium text-ink hover:bg-signal transition-colors">
+          <Link href="/signup" className="rounded-md bg-fg px-4 py-2 font-medium text-ink hover:bg-signal transition-colors">
             Get started
           </Link>
         </div>
@@ -82,35 +82,21 @@ function Hero() {
   const fade = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
   const copyY = useTransform(scrollYProgress, [0, 1], [0, 60]);
   return (
-    <section ref={ref} className="relative overflow-hidden pt-36 pb-24">
-      <div className="grid-bg absolute inset-0" />
-      <motion.div
-        aria-hidden
-        className="absolute left-1/2 top-24 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(94,234,212,0.16),transparent)] blur-2xl"
-        animate={{ scale: [1, 1.08, 1], opacity: [0.8, 1, 0.8] }}
-        transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
-      />
-      <motion.div
-        aria-hidden
-        className="absolute right-[8%] top-64 h-72 w-72 rounded-full bg-[radial-gradient(closest-side,rgba(255,107,61,0.18),transparent)] blur-2xl"
-        animate={{ x: [0, 40, 0], y: [0, -30, 0] }}
-        transition={{ duration: 11, repeat: Infinity, ease: "easeInOut" }}
-      />
-      <Spotlight />
+    <section ref={ref} className="relative overflow-clip pt-36 pb-24">
       <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
         <motion.div style={{ y: copyY, opacity: fade }}>
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
-            className="mb-7 inline-flex items-center gap-2 rounded-full border border-line bg-surface/70 px-3 py-1.5 text-xs text-muted backdrop-blur"
+            className="mb-7 inline-flex items-center gap-2 rounded-md border border-line bg-surface/70 px-3 py-1.5 text-xs text-muted backdrop-blur"
           >
-            <Sparkles className="h-3.5 w-3.5 text-violet" /> Self-hostable · LLM runs on your own hardware, never a third-party API
+            <span className="h-1.5 w-1.5 rounded-full bg-signal" /> Self-hostable · LLM runs on your own hardware, never a third-party API
           </motion.div>
-          <h1 className="font-display text-[clamp(3rem,7vw,5.6rem)] leading-[0.95] tracking-tight">
+          <h1 className="font-display text-[clamp(2.6rem,5vw,4.4rem)] leading-[1.02] tracking-tight">
             <WordsIn text="Find the incident" />
             <br />
-            <WordsIn text="in the noise." delay={0.25} className="italic text-gradient" />
+            <WordsIn text="in the noise." delay={0.25} className="text-ember" />
           </h1>
           <motion.p
             initial={{ opacity: 0, y: 16 }}
@@ -130,13 +116,13 @@ function Hero() {
             <Magnetic>
               <Link
                 href="/signup"
-                className="group inline-flex items-center gap-2 rounded-full bg-signal px-6 py-3.5 font-medium text-ink shadow-[0_0_40px_-8px_rgba(94,234,212,0.7)]"
+                className="group inline-flex items-center gap-2 rounded-md bg-fg px-6 py-3.5 font-medium text-ink transition-colors hover:bg-signal"
               >
                 Analyze a log
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Link>
             </Magnetic>
-            <a href="#results" className="rounded-full border border-line px-6 py-3.5 text-muted hover:border-faint hover:text-fg transition-colors">
+            <a href="#results" className="rounded-md border border-line px-6 py-3.5 text-muted hover:border-faint hover:text-fg transition-colors">
               See the evaluation
             </a>
           </motion.div>
@@ -167,7 +153,7 @@ function Ticker() {
     ["Loghub", "HDFS_v1 · CC-BY-4.0"],
   ];
   return (
-    <div className="relative border-y border-line bg-surface/60 py-5 overflow-hidden">
+    <div className="relative border-y border-line bg-surface/60 py-5 overflow-clip">
       <div className="flex w-max gap-14 whitespace-nowrap" style={{ animation: "marquee 38s linear infinite" }}>
         {[...items, ...items].map(([v, l], i) => (
           <span key={i} className="flex items-baseline gap-3 text-sm">
@@ -192,13 +178,13 @@ function HowItWorks() {
       <Reveal className="max-w-2xl">
         <p className="font-mono text-xs uppercase tracking-[0.2em] text-signal">How it works</p>
         <h2 className="mt-4 font-display text-5xl leading-tight">
-          Four stages, each one <span className="italic text-muted">testable on its own.</span>
+          Four stages, each one <span className="text-muted">testable on its own.</span>
         </h2>
       </Reveal>
-      <div className="relative mt-20 grid gap-6 md:grid-cols-[48px_1fr]">
+      <div className="relative mt-20 grid gap-6 md:grid-cols-[48px_minmax(0,1fr)]">
         <div className="relative hidden md:block">
           <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-line" />
-          <motion.div className="absolute left-1/2 top-0 w-px -translate-x-1/2 bg-gradient-to-b from-signal to-violet" style={{ height: fill }} />
+          <motion.div className="absolute left-1/2 top-0 w-px -translate-x-1/2 bg-signal" style={{ height: fill }} />
         </div>
         <div className="space-y-6">
           {STAGES.map((s, i) => (
@@ -206,23 +192,17 @@ function HowItWorks() {
               key={s.title}
               animate={{ opacity: i <= active ? 1 : 0.35, x: i === active ? 8 : 0 }}
               transition={{ type: "spring", stiffness: 120, damping: 20 }}
-              className={clsx("card relative overflow-hidden p-7", i === active && "border-signal/40")}
+              className={clsx("card relative overflow-clip p-7", i === active && "border-signal/40")}
             >
-              {i === active && (
-                <motion.div
-                  layoutId="stage-glow"
-                  className="absolute inset-0 bg-[radial-gradient(600px_circle_at_0%_0%,rgba(94,234,212,0.10),transparent_60%)]"
-                />
-              )}
               <div className="relative flex items-start gap-5">
-                <div className={clsx("rounded-xl border p-3 transition-colors", i <= active ? "border-signal/40 text-signal" : "border-line text-faint")}>
+                <div className={clsx("rounded-md border p-3 transition-colors", i <= active ? "border-signal/40 text-signal" : "border-line text-faint")}>
                   <s.icon className="h-5 w-5" />
                 </div>
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="font-mono text-xs text-faint">0{i + 1}</span>
                     <h3 className="text-xl font-medium">{s.title}</h3>
-                    <span className="ml-auto rounded-full border border-line px-2.5 py-1 font-mono text-[11px] text-muted">{s.tag}</span>
+                    <span className="ml-auto rounded-md border border-line px-2.5 py-1 font-mono text-[11px] text-muted">{s.tag}</span>
                   </div>
                   <p className="mt-3 max-w-2xl leading-relaxed text-muted">{s.body}</p>
                 </div>
@@ -251,7 +231,7 @@ function Results() {
           <div>
             <p className="font-mono text-xs uppercase tracking-[0.2em] text-signal">Evaluation</p>
             <h2 className="mt-4 font-display text-5xl leading-tight">
-              Ranks incidents almost as well as a model <span className="italic text-muted">that cheats with labels.</span>
+              Ranks incidents almost as well as a model <span className="text-muted">that cheats with labels.</span>
             </h2>
           </div>
           <p className="self-end leading-relaxed text-muted">
@@ -266,12 +246,12 @@ function Results() {
             const auc = r.auc_pr ?? 0;
             return (
               <Reveal key={key} delay={i * 0.07}>
-                <div className="grid items-center gap-4 md:grid-cols-[260px_1fr_150px]">
+                <div className="grid items-center gap-4 md:grid-cols-[260px_minmax(0,1fr)_150px]">
                   <div>
                     <div className={clsx("font-medium", key === "tracewise_fused" && "text-signal")}>{label}</div>
                     <div className="text-xs text-faint">{note}</div>
                   </div>
-                  <div className="relative h-9 overflow-hidden rounded-lg bg-raised">
+                  <div className="relative h-9 overflow-clip rounded-lg bg-raised">
                     <motion.div
                       initial={{ width: 0 }}
                       whileInView={{ width: `${auc * 100}%` }}
@@ -280,10 +260,10 @@ function Results() {
                       className={clsx(
                         "h-full rounded-lg",
                         key === "tracewise_fused"
-                          ? "bg-gradient-to-r from-signal/80 to-violet/80 shadow-[0_0_30px_rgba(94,234,212,0.35)]"
+                          ? "bg-signal"
                           : key === "supervised_reference"
-                            ? "bg-[repeating-linear-gradient(135deg,#2a2f3b_0_6px,#1d212b_6px_12px)]"
-                            : "bg-gradient-to-r from-faint/50 to-faint/80",
+                            ? "bg-[repeating-linear-gradient(135deg,#2e3f47_0_6px,#1a272e_6px_12px)]"
+                            : "bg-deep",
                       )}
                     />
                   </div>
@@ -313,7 +293,7 @@ function TriagePreview() {
       <Reveal>
         <p className="font-mono text-xs uppercase tracking-[0.2em] text-signal">Triage</p>
         <h2 className="mt-4 font-display text-5xl leading-tight">
-          Every alert shows <span className="italic text-muted">what it expected instead.</span>
+          Every alert shows <span className="text-muted">what it expected instead.</span>
         </h2>
         <ul className="mt-8 space-y-4 text-muted">
           {[
@@ -330,9 +310,9 @@ function TriagePreview() {
       </Reveal>
       <Reveal delay={0.15}>
         <Tilt>
-          <div className="card relative overflow-hidden p-6 font-mono text-[12.5px]">
+          <div className="card relative overflow-clip p-6 font-mono text-[12.5px]">
             <div className="mb-5 flex items-center gap-2 text-xs">
-              <span className="rounded-full bg-ember/15 px-2.5 py-1 text-ember ring-1 ring-ember/30">high</span>
+              <span className="rounded-md bg-ember/15 px-2.5 py-1 text-ember ring-1 ring-ember/30">high</span>
               <span className="text-faint">incident · 2 sessions · demo sample</span>
             </div>
             <div className="mb-4 text-fg">NameSystem.addStoredBlock: Redundant addStoredBlock request…</div>
@@ -358,7 +338,7 @@ function TriagePreview() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 1.2 }}
-              className="mt-5 rounded-xl border border-line bg-ink/60 p-4 text-muted"
+              className="mt-5 rounded-md border border-line bg-ink/60 p-4 text-muted"
             >
               step 13 saw <span className="text-ember">E21</span>; model expected{" "}
               <span className="text-signal">E5 p=0.993</span>, E3 p=0.005, E32 p=0.001
@@ -372,16 +352,15 @@ function TriagePreview() {
 
 function Footer() {
   return (
-    <footer className="relative overflow-hidden border-t border-line">
-      <Spotlight color="167 139 250" />
+    <footer className="relative overflow-clip border-t border-line">
       <div className="relative mx-auto max-w-6xl px-6 py-28 text-center">
         <Reveal>
-          <h2 className="font-display text-[clamp(2.5rem,6vw,4.5rem)] leading-none">
-            Your next outage is <span className="italic text-gradient">already in the logs.</span>
+          <h2 className="font-display text-[clamp(2.2rem,4.4vw,3.6rem)] leading-[1.05]">
+            Your next outage is <span className="text-ember">already in the logs.</span>
           </h2>
           <div className="mt-10 flex justify-center">
             <Magnetic>
-              <Link href="/signup" className="inline-flex items-center gap-2 rounded-full bg-fg px-7 py-4 font-medium text-ink hover:bg-signal transition-colors">
+              <Link href="/signup" className="inline-flex items-center gap-2 rounded-md bg-fg px-7 py-4 font-medium text-ink hover:bg-signal transition-colors">
                 Start a workspace <ArrowRight className="h-4 w-4" />
               </Link>
             </Magnetic>

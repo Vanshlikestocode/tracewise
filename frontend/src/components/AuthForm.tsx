@@ -9,7 +9,6 @@ import clsx from "clsx";
 import { api, ApiError, token, type User } from "@/lib/api";
 import { emailError, emailSuggestion, passwordRules, passwordStrength } from "@/lib/validation";
 import { Logo } from "./Logo";
-import { Spotlight } from "./motion";
 
 type Field = "name" | "email" | "password";
 type DomainCheck = { state: "idle" | "checking" | "ok" | "bad"; message?: string; for?: string };
@@ -84,15 +83,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }
 
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden px-6 py-12">
-      <div className="grid-bg absolute inset-0" />
-      <motion.div
-        aria-hidden
-        className="absolute h-[600px] w-[600px] rounded-full bg-[radial-gradient(closest-side,rgba(167,139,250,0.14),transparent)] blur-2xl"
-        animate={{ rotate: 360, scale: [1, 1.1, 1] }}
-        transition={{ rotate: { duration: 40, repeat: Infinity, ease: "linear" }, scale: { duration: 7, repeat: Infinity } }}
-      />
-      <Spotlight />
+    <main className="relative grid min-h-screen place-items-center overflow-clip px-6 py-12">
       <motion.div
         initial={{ opacity: 0, y: 30, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -181,7 +172,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
                     <motion.div
                       key={i}
                       className="h-1 flex-1 rounded-full"
-                      animate={{ backgroundColor: i < strength ? ["#ff6b3d", "#ffc857", "#5eead4", "#5eead4"][strength - 1] : "#1d212b" }}
+                      animate={{ backgroundColor: i < strength ? ["#d9702e", "#c9a66b", "#7fb3b8", "#7fb3b8"][strength - 1] : "#213139" }}
                     />
                   ))}
                 </div>
@@ -216,7 +207,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             whileTap={canSubmit ? { scale: 0.98 } : undefined}
             aria-disabled={!canSubmit}
             className={clsx(
-              "group flex w-full items-center justify-center gap-2 rounded-xl py-3 font-medium transition-colors",
+              "group flex w-full items-center justify-center gap-2 rounded-md py-3 font-medium transition-colors",
               canSubmit ? "bg-signal text-ink" : "bg-signal/30 text-ink/70",
             )}
           >
@@ -266,7 +257,7 @@ function Input({
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-err` : undefined}
           className={clsx(
-            "w-full rounded-xl border bg-ink/70 px-4 py-3 pr-11 outline-none transition focus:ring-4",
+            "w-full rounded-md border bg-ink/70 px-4 py-3 pr-11 outline-none transition focus:ring-4",
             error ? "border-ember/60 focus:ring-ember/10" : status === "ok" ? "border-signal/50 focus:ring-signal/10" : "border-line focus:border-signal/60 focus:ring-signal/10",
           )}
         />

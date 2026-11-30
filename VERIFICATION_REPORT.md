@@ -171,3 +171,21 @@ Result: CI on `main` passes. python, frontend and e2e are all green.
 Tests: 6 new client tests (`src/lib/api.test.ts`, added to CI). A new e2e step aborts the first login request and requires the sign-in to succeed anyway. It passes on the production build (twice) and on live.
 
 **Vercel DDoS mitigation during testing.** Repeated live e2e runs plus an 80-request connectivity check from one IP pushed the web app to about 980 requests in an hour. Vercel's platform `sys_dos_mitigation` then served its "Security Checkpoint" to this machine's IP: 6 challenges, 3 failed by headless Chrome. The API was never challenged. The deployed build passed the full live journey once before the checkpoint started. Later live runs were blocked by the checkpoint, not by app failures. From now on, live verification is one or two runs per deploy, and CI e2e runs against local servers.
+
+## Addendum: user-style demo walkthrough and redesign (2026-11-30)
+
+A full walkthrough as a real user found two layout bugs that no test had covered:
+1. **Incident page overflowed sideways at about 1,070 px.** It rendered 1,223 px wide, cutting off the session selector and pushing the brief panel off-screen. Two-column `fr` grids grew to fit the longest log template. All arbitrary grids now use `minmax(0, …)` tracks.
+2. **Brief panel slid sideways while generating.** A decorative glow positioned outside the card made it a hidden scroll container (`overflow:hidden`), so focusing the button scrolled it 67 px. Every clip container now uses `overflow-clip`, which clips without creating a scroll container.
+
+Both are re-checked in the browser: the document width equals the viewport, and the panel's scrollLeft stays 0.
+
+**Redesign.** The user judged v1 "too AI made". The neon teal→violet gradients, glow blobs, grid backdrop, cursor spotlight, sparkle badge, glow shadows and italic gradient headline are all removed.
+- Palette: the user's teal-ink reference (#0A0F14, #0F3D3E, #2E6F73, #7FB3B8, #EADCC8, #C6601F). Teal means healthy, burnt orange means anomaly, cream is text.
+- Type: IBM Plex Sans and IBM Plex Mono.
+- Shape: flat 8 px cards and 6 px controls.
+- Motion stays, applied to content.
+
+During the work, the dev server kept serving a stale stylesheet after the theme change. Turbopack's cache had to be cleared; the production build was unaffected.
+
+**Re-verified after the redesign:** lint, `tsc`, both client test suites, the production build, the e2e twice against the production build (LLM briefs from llama3.2), and one live e2e on the redeployed site (9/9, 0 console errors). Screenshots and launch visuals were regenerated from the new UI.
