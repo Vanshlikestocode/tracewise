@@ -1,0 +1,231 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
+import { useState } from "react";
+import { ArrowLeft, Bot, Check, Loader2, Sparkles, X } from "lucide-react";
+import clsx from "clsx";
+import { api, type Brief, type Incident, type IncidentDetail, type Session } from "@/lib/api";
+import { ErrorState, PageHeader, SeverityBadge, useApi } from "../AppShell";
+
+function Sequence({ session, dictionary }: { session: Session; dictionary: Record<string, string> }) {
+  const flagged = new Map(session.flags.filter((f) => f.pos != null).map((f) => [f.pos as number, f]));
+  const countFlags = new Set(session.flags.filter((f) => f.kind === "count").map((f) => f.event));
+  const [hover, setHover] = useState<number | null>(null);
+  const tokens = [...session.events, ...(session.events.length === session.n_events ? ["END"] : [])];
+  return (
+    <div>
+      <div className="flex flex-wrap gap-1.5">
+        {tokens.map((e, i) => {
+          const f = flagged.get(i);
+          return (
+            <motion.button
+              key={`${session.key}-${i}`}
+              initial={{ opacity: 0, y: 8, scale: 0.8 }}
+              animate={f ? { opacity: 1, y: 0, scale: [1, 1.15, 1], boxShadow: ["0 0 0 rgba(255,107,61,0)", "0 0 22px rgba(255,107,61,0.6)", "0 0 8px rgba(255,107,61,0.3)"] } : { opacity: 1, y: 0, scale: 1 }}
+              transition={{ delay: Math.min(i * 0.025, 1.2), duration: f ? 0.8 : 0.3 }}
+              onMouseEnter={() => setHover(i)}
+              onMouseLeave={() => setHover(null)}
+              onFocus={() => setHover(i)}
+              className={clsx(
+                "rounded-md px-2 py-1 font-mono text-xs",
+                f ? "bg-ember/20 text-ember ring-1 ring-ember/60" : countFlags.has(e) ? "bg-amber/15 text-amber ring-1 ring-amber/40" : "bg-raised text-muted hover:text-fg",
+              )}
+            >
+              {e}
+            </motion.button>
+          );
+        })}
+      </div>
+      <div className="mt-3 h-10 font-mono text-xs text-muted">
+        <AnimatePresence mode="wait">
+          {hover != null && (
+            <motion.div key={hover} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+              <span className="text-faint">step {hover + 1} · {tokens[hover]}:</span> {dictionary[tokens[hover]] ?? "?"}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+      <div className="space-y-4">
+        {session.flags.map((f, i) => (
+          <motion.div key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + i * 0.1 }} className="rounded-xl border border-line bg-ink/50 p-4 text-sm">
+            {f.kind === "order" ? (
+              <>
+                <div>
+                  Step {(f.pos ?? 0) + 1}: saw <span className="font-mono text-ember">{f.event}</span>{" "}
+                  <span className="text-faint">(−ln p = {f.nll?.toFixed(2)})</span>
+                </div>
+                <div className="mt-1 truncate font-mono text-xs text-faint">{dictionary[f.event]}</div>
+                <div className="mt-3 space-y-1.5">
+                  {f.expected.map((x, j) => (
+                    <div key={x.event} className="flex items-center gap-3 font-mono text-xs">
+                      <span className="w-10 text-signal">{x.event}</span>
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-raised">
+                        <motion.div initial={{ width: 0 }} animate={{ width: `${Math.max(x.p * 100, 1)}%` }} transition={{ delay: 0.5 + j * 0.1, duration: 0.9 }} className="h-full rounded-full bg-signal" />
+                      </div>
+                      <span className="w-14 text-right text-muted">p {x.p.toFixed(3)}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-1 text-xs text-faint">what the sequence model expected at this step</div>
+              </>
+            ) : (
+              <div>
+                Count deviation on <span className="font-mono text-amber">{f.event}</span>: {f.residual && f.residual > 0 ? "more" : "fewer"} occurrences than normal
+                sessions explain <span className="text-faint">(PCA residual {f.residual?.toFixed(2)})</span>
+                <div className="mt-1 truncate font-mono text-xs text-faint">{dictionary[f.event]}</div>
+              </div>
+            )}
+          </motion.div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BriefPanel({ incident, onBrief }: { incident: IncidentDetail; onBrief: (b: Brief) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const b = incident.brief;
+  async function generate() {
+    setBusy(true);
+    setError(null);
+    try {
+      onBrief(await api<Brief>(`/api/incidents/${incident.id}/brief`, { method: "POST" }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="card relative overflow-hidden p-6">
+      <motion.div aria-hidden className="absolute -right-20 -top-20 h-56 w-56 rounded-full bg-[radial-gradient(closest-side,rgba(167,139,250,0.18),transparent)]" animate={{ scale: busy ? [1, 1.5, 1] : 1 }} transition={{ duration: 1.5, repeat: busy ? Infinity : 0 }} />
+      <div className="relative flex items-center gap-3">
+        <Bot className="h-5 w-5 text-violet" />
+        <h3 className="font-medium">Incident brief</h3>
+        <button onClick={generate} disabled={busy} className="ml-auto flex items-center gap-2 rounded-lg border border-violet/40 bg-violet/10 px-3 py-1.5 text-sm text-violet hover:bg-violet/20 disabled:opacity-60">
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+          {b ? "Regenerate" : "Generate"}
+        </button>
+      </div>
+      {error && <p role="alert" className="relative mt-4 text-sm text-ember">{error}</p>}
+      {busy && (
+        <div className="relative mt-5 space-y-2">
+          <div className="skeleton h-4 w-full" />
+          <div className="skeleton h-4 w-5/6" />
+          <div className="skeleton h-4 w-2/3" />
+          <p className="pt-2 text-xs text-faint">Asking the local model. Its answer is checked against the templates it was shown.</p>
+        </div>
+      )}
+      {!busy && !b && <p className="relative mt-4 text-sm text-muted">Drafts a short explanation with a local LLM (Ollama). Nothing leaves this machine.</p>}
+      {!busy && b && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="relative mt-5 space-y-4 text-sm leading-relaxed">
+          <p>{b.summary}</p>
+          <div>
+            <div className="text-xs uppercase tracking-wider text-faint">Likely cause</div>
+            <p className="mt-1 text-muted">{b.likely_cause}</p>
+          </div>
+          <div>
+            <div className="text-xs uppercase tracking-wider text-faint">Next checks</div>
+            <ol className="mt-1 list-decimal space-y-1 pl-5 text-muted">
+              {b.next_checks.map((c, i) => (
+                <motion.li key={i} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 * i }}>{c}</motion.li>
+              ))}
+            </ol>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-3 text-xs">
+            <span className="text-faint">cites</span>
+            {b.cited_templates.map((c) => (
+              <span key={c} className="rounded bg-raised px-1.5 py-0.5 font-mono text-muted">{c}</span>
+            ))}
+            <span className="ml-auto font-mono text-faint">{b.source}{b.latency_ms ? ` · ${(b.latency_ms / 1000).toFixed(1)}s` : ""}</span>
+          </div>
+          {b.note && <p className="text-xs text-amber">{b.note}</p>}
+        </motion.div>
+      )}
+    </div>
+  );
+}
+
+export function IncidentView() {
+  const { id } = useParams<{ id: string }>();
+  const { data: inc, error, reload, setData } = useApi<IncidentDetail>(`/api/incidents/${id}`);
+  const [selected, setSelected] = useState(0);
+
+  async function patch(body: Partial<Pick<Incident, "status" | "verdict">>) {
+    const updated = await api<Incident>(`/api/incidents/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+    setData((d) => (d ? { ...d, ...updated } : d));
+  }
+
+  if (error) return <ErrorState message={error} retry={reload} />;
+  if (!inc) return <div className="skeleton h-96" />;
+  const session = inc.sessions[selected];
+
+  return (
+    <>
+      <Link href={`/app/analyses/${inc.analysis_id}`} className="mb-6 inline-flex items-center gap-2 text-sm text-muted hover:text-fg">
+        <ArrowLeft className="h-4 w-4" /> {inc.analysis_name}
+      </Link>
+      <PageHeader eyebrow={`Incident ${inc.fingerprint}`} title={<span className="block font-mono text-lg leading-snug md:text-xl break-words">{inc.title}</span>} />
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <SeverityBadge severity={inc.severity} />
+        <span className="text-muted">{inc.session_count} sessions</span>
+        <span className="text-faint">·</span>
+        <span className="text-muted">max score {inc.max_score.toFixed(2)}</span>
+        {inc.first_seen && <span className="text-faint">· {inc.first_seen.replace("T", " ")} → {inc.last_seen?.replace("T", " ")}</span>}
+      </div>
+
+      <div className="mt-6 flex flex-wrap gap-3">
+        <div className="flex rounded-xl border border-line bg-surface p-1 text-sm" role="group" aria-label="Status">
+          {(["open", "acknowledged", "resolved"] as const).map((s) => (
+            <button key={s} onClick={() => patch({ status: s })} className="relative rounded-lg px-3 py-1.5 capitalize">
+              {inc.status === s && <motion.span layoutId="status-pill" className="absolute inset-0 rounded-lg bg-raised ring-1 ring-line" />}
+              <span className={clsx("relative", inc.status === s ? "text-fg" : "text-muted")}>{s}</span>
+            </button>
+          ))}
+        </div>
+        <motion.button whileTap={{ scale: 0.95 }} onClick={() => patch({ verdict: "true_positive" })} className={clsx("flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm", inc.verdict === "true_positive" ? "border-signal/50 bg-signal/10 text-signal" : "border-line text-muted hover:text-fg")}>
+          <Check className="h-4 w-4" /> Real incident
+        </motion.button>
+        <motion.button whileTap={{ scale: 0.95 }} onClick={() => patch({ verdict: "false_positive" })} className={clsx("flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm", inc.verdict === "false_positive" ? "border-ember/50 bg-ember/10 text-ember" : "border-line text-muted hover:text-fg")}>
+          <X className="h-4 w-4" /> False positive
+        </motion.button>
+      </div>
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+        <div className="card p-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <h3 className="font-medium">Session replay</h3>
+            <select
+              aria-label="Session"
+              value={selected}
+              onChange={(e) => setSelected(Number(e.target.value))}
+              className="ml-auto max-w-[60%] rounded-lg border border-line bg-ink px-3 py-1.5 font-mono text-xs"
+            >
+              {inc.sessions.map((s, i) => (
+                <option key={s.key} value={i}>
+                  {s.key} · score {s.score.toFixed(2)}
+                </option>
+              ))}
+            </select>
+          </div>
+          {session ? (
+            <div className="mt-5">
+              <div className="mb-4 flex flex-wrap gap-4 font-mono text-xs text-faint">
+                <span>{session.n_events} events</span>
+                <span>sequence −ln p {session.lstm_score.toFixed(2)}</span>
+                <span>count SPE {session.pca_score.toFixed(2)}</span>
+              </div>
+              <Sequence key={session.key} session={session} dictionary={inc.dictionary} />
+            </div>
+          ) : (
+            <p className="mt-4 text-sm text-muted">No stored sessions for this incident.</p>
+          )}
+        </div>
+        <BriefPanel incident={inc} onBrief={(b) => setData((d) => (d ? { ...d, brief: b } : d))} />
+      </div>
+    </>
+  );
+}
