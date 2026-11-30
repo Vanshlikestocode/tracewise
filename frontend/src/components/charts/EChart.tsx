@@ -23,7 +23,7 @@ export const C = {
   line: "#213139",
   fg: "#eadcc8",
   muted: "#a3b2b0",
-  faint: "#667a7c",
+  faint: "#7d9092",
   teal: "#7fb3b8",
   deep: "#2e6f73",
   pine: "#0f3d3e",

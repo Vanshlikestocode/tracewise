@@ -13,7 +13,7 @@
   --color-line: #213139;
   --color-fg: #eadcc8;
   --color-muted: #a3b2b0;
-  --color-faint: #667a7c;
+  --color-faint: #7d9092; /* lifted from #667a7c: now >= 5.1:1 on ink, surface and raised (WCAG AA text) */
   --color-signal: #7fb3b8;
   --color-deep: #2e6f73;
   --color-pine: #0f3d3e;
