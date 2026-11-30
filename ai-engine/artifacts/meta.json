@@ -1,0 +1,26 @@
+{
+  "dataset": "Loghub HDFS_v1 (CC-BY-4.0)",
+  "session_regex": "blk_-?\\d+",
+  "threshold": 6.015410252065624,
+  "position_threshold": 8.806892488023646,
+  "n_templates": 43,
+  "window": 10,
+  "device_trained": "mps",
+  "splits": {
+    "train": {
+      "sessions": 287530,
+      "anomaly_rate": 0.0354
+    },
+    "val": {
+      "sessions": 57506,
+      "anomaly_rate": 0.0172
+    },
+    "test": {
+      "sessions": 230025,
+      "anomaly_rate": 0.0247
+    }
+  },
+  "train_normal_sessions": 277360,
+  "templates_mined_on": "first 60% of lines",
+  "trained_at": "2026-11-30T20:55:20+0530"
+}

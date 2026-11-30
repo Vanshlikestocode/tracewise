@@ -1,0 +1,19 @@
+line-length = 130
+target-version = "py312"
+extend-exclude = ["frontend", ".venv", "data"]
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = [
+  "S101",  # asserts are fine in tests and scripts
+  "S311",  # random is used for reproducible sampling, not crypto
+  "S301",  # pickle only reads our own local training cache
+  "B008",  # Depends()/File() in defaults is FastAPI's documented idiom
+  "B905",  # zips pair equal-length sequences by construction (Drain leaves group by token count)
+  "E501",  # the formatter owns line length; long string literals are left intact
+]
+
+[lint.per-file-ignores]
+"migrations/**" = ["E501", "I001"]
+"backend/migrations/**" = ["E501", "I001", "UP", "E402"]
+"tests/**" = ["S105", "S106", "S107"]
