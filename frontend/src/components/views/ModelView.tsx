@@ -2,7 +2,7 @@
 
 import { motion } from "motion/react";
 import clsx from "clsx";
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { C, EChart } from "../charts/EChart";
 import type { ModelCard } from "@/lib/api";
 import { ErrorState, PageHeader, useApi } from "../AppShell";
 import { AnimatedNumber, Reveal } from "../motion";
@@ -15,7 +15,7 @@ const LABELS: Record<string, string> = {
   unseen_template_rule: "Rule: any unseen template",
   supervised_reference: "Supervised logistic regression (reference)",
 };
-const COLORS: Record<string, string> = { tracewise_fused: "#7fb3b8", deeplog_lstm: "#eadcc8", pca_spe: "#c9a66b" };
+const COLORS: Record<string, string> = { tracewise_fused: C.teal, deeplog_lstm: C.fg, pca_spe: C.sand };
 
 export function ModelView() {
   const { data, error, reload } = useApi<ModelCard>("/api/model");
@@ -23,9 +23,29 @@ export function ModelView() {
   if (!data) return <div className="skeleton h-96" />;
   const { meta, results, pr_curves } = data;
   const fused = results.tracewise_fused;
-  // Merge curves on recall for one chart.
-  const series = Object.entries(pr_curves).flatMap(([k, pts]) => pts.map((p) => ({ recall: p.recall, [k]: p.precision })));
-  series.sort((a, b) => a.recall - b.recall);
+  const prOption = {
+    animationDuration: 1600,
+    animationEasing: "cubicOut" as const,
+    grid: { left: 44, right: 16, top: 16, bottom: 64 },
+    tooltip: {
+      trigger: "item",
+      formatter: (p: { seriesName: string; value: [number, number] }) =>
+        `${p.seriesName}<br/>recall <b>${p.value[0].toFixed(3)}</b> · precision <b>${p.value[1].toFixed(3)}</b>`,
+    },
+    legend: { bottom: 0, icon: "roundRect", itemWidth: 14, itemHeight: 3 },
+    xAxis: { type: "value", min: 0, max: 1, name: "recall", nameLocation: "middle", nameGap: 26, nameTextStyle: { color: C.faint } },
+    yAxis: { type: "value", min: 0, max: 1, name: "precision", nameTextStyle: { color: C.faint } },
+    series: Object.entries(pr_curves).map(([k, pts]) => ({
+      name: LABELS[k] ?? k,
+      type: "line",
+      showSymbol: false,
+      emphasis: { focus: "series" },
+      data: pts.map((p) => [p.recall, p.precision]),
+      lineStyle: { width: k === "tracewise_fused" ? 2.5 : 1.5, color: COLORS[k] ?? C.muted },
+      itemStyle: { color: COLORS[k] ?? C.muted },
+      z: k === "tracewise_fused" ? 3 : 2,
+    })),
+  };
 
   return (
     <>
@@ -52,19 +72,8 @@ export function ModelView() {
 
       <Reveal className="card mt-8 p-6">
         <h3 className="text-sm font-medium">Precision-recall on the held-out test period</h3>
-        <div className="mt-4 h-80">
-          <ResponsiveContainer>
-            <LineChart data={series}>
-              <CartesianGrid stroke="#213139" />
-              <XAxis dataKey="recall" type="number" domain={[0, 1]} stroke="#667a7c" fontSize={11} label={{ value: "recall", position: "insideBottom", offset: -2, fill: "#667a7c", fontSize: 11 }} />
-              <YAxis domain={[0, 1]} stroke="#667a7c" fontSize={11} width={36} />
-              <Tooltip contentStyle={{ background: "#131d24", border: "1px solid #213139", borderRadius: 12, fontSize: 12 }} />
-              <Legend wrapperStyle={{ fontSize: 12 }} formatter={(v) => LABELS[v] ?? v} />
-              {Object.keys(pr_curves).map((k) => (
-                <Line key={k} dataKey={k} stroke={COLORS[k] ?? "#a3b2b0"} dot={false} strokeWidth={k === "tracewise_fused" ? 2.5 : 1.5} connectNulls animationDuration={1600} />
-              ))}
-            </LineChart>
-          </ResponsiveContainer>
+        <div className="mt-4">
+          <EChart option={prOption} height={340} label="Precision-recall curves for the fused detector and its baselines" />
         </div>
       </Reveal>
 

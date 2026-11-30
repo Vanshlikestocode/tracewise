@@ -1,31 +1,29 @@
 "use client";
 
-import {
-  animate,
-  motion,
-  useInView,
-  useReducedMotion,
-  useSpring,
-  type HTMLMotionProps,
-} from "motion/react";
-import { useEffect, useRef, useState } from "react";
+// Shared motion helpers. Numbers, headlines and magnetic buttons come from React Bits
+// (reactbits.dev: CountUp, SplitText, Magnet); reveal-on-scroll and tilt stay on Motion.
+
+import { motion, useSpring, type HTMLMotionProps } from "motion/react";
 import clsx from "clsx";
+import CountUp from "../reactbits/CountUp";
+import Magnet from "../reactbits/Magnet";
+import SplitText from "../reactbits/SplitText";
 
 /** Fades and lifts children in when they scroll into view. */
 export function Reveal({ delay = 0, y = 24, className, ...rest }: HTMLMotionProps<"div"> & { delay?: number; y?: number }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y, filter: "blur(8px)" }}
-      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+      initial={{ opacity: 0, y }}
+      whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}
-      transition={{ duration: 0.8, delay, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.7, delay, ease: [0.16, 1, 0.3, 1] }}
       className={className}
       {...rest}
     />
   );
 }
 
-/** Counts up to `value` once visible. Renders an em dash while the value is unknown. */
+/** React Bits CountUp, starting when visible. Renders an em dash while the value is unknown. */
 export function AnimatedNumber({
   value,
   decimals = 0,
@@ -37,46 +35,32 @@ export function AnimatedNumber({
   suffix?: string;
   className?: string;
 }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true });
-  const reduce = useReducedMotion();
-  const [shown, setShown] = useState(0);
-  useEffect(() => {
-    if (value == null || !inView || reduce) return;
-    const controls = animate(0, value, { duration: 1.4, ease: [0.16, 1, 0.3, 1], onUpdate: setShown });
-    return () => controls.stop();
-  }, [value, inView, reduce]);
+  if (value == null) return <span className={clsx("tabular-nums", className)}>—</span>;
   return (
-    <span ref={ref} className={clsx("tabular-nums", className)}>
-      {value == null ? "—" : (reduce ? value : shown).toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + suffix}
-    </span>
+    <CountUp
+      key={value}
+      to={value}
+      decimals={decimals}
+      separator=","
+      suffix={suffix}
+      duration={1.4}
+      easing="expo"
+      trigger="view"
+      className={clsx("tabular-nums", className)}
+    />
   );
 }
 
-/** Pulls slightly toward the cursor, springs back on leave. */
-export function Magnetic({ children, strength = 0.3, className }: { children: React.ReactNode; strength?: number; className?: string }) {
-  const x = useSpring(0, { stiffness: 220, damping: 15 });
-  const y = useSpring(0, { stiffness: 220, damping: 15 });
+/** React Bits Magnet: the child drifts toward the cursor, then springs back. */
+export function Magnetic({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <motion.div
-      className={clsx("inline-block", className)}
-      style={{ x, y }}
-      onPointerMove={(e) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        x.set((e.clientX - r.left - r.width / 2) * strength);
-        y.set((e.clientY - r.top - r.height / 2) * strength);
-      }}
-      onPointerLeave={() => {
-        x.set(0);
-        y.set(0);
-      }}
-    >
+    <Magnet padding={60} magnetStrength={4} maxOffset={10} wrapperClassName={clsx("inline-block", className)}>
       {children}
-    </motion.div>
+    </Magnet>
   );
 }
 
-/** A tilted card that follows the cursor in 3D. */
+/** A card that tilts toward the cursor in 3D. */
 export function Tilt({ children, className }: { children: React.ReactNode; className?: string }) {
   const rx = useSpring(0, { stiffness: 180, damping: 18 });
   const ry = useSpring(0, { stiffness: 180, damping: 18 });
@@ -86,8 +70,8 @@ export function Tilt({ children, className }: { children: React.ReactNode; class
       style={{ rotateX: rx, rotateY: ry, transformPerspective: 900 }}
       onPointerMove={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
-        ry.set(((e.clientX - r.left) / r.width - 0.5) * 10);
-        rx.set(-((e.clientY - r.top) / r.height - 0.5) * 10);
+        ry.set(((e.clientX - r.left) / r.width - 0.5) * 8);
+        rx.set(-((e.clientY - r.top) / r.height - 0.5) * 8);
       }}
       onPointerLeave={() => {
         rx.set(0);
@@ -110,22 +94,20 @@ export function Pulse({ tone = "signal" }: { tone?: "signal" | "ember" | "amber"
   );
 }
 
-/** Splits a headline into words that rise in one after another. */
-export function WordsIn({ text, className, delay = 0 }: { text: string; className?: string; delay?: number }) {
+/** React Bits SplitText: a headline whose words rise in one after another. */
+export function WordsIn({ text, className, trigger = "load" }: { text: string; className?: string; trigger?: "load" | "view" }) {
   return (
-    <span className={className}>
-      {text.split(" ").map((w, i) => (
-        <span key={i} className="inline-block overflow-clip align-bottom pb-[0.08em]">
-          <motion.span
-            className="inline-block"
-            initial={{ y: "110%", rotate: 4 }}
-            animate={{ y: 0, rotate: 0 }}
-            transition={{ duration: 0.9, delay: delay + i * 0.06, ease: [0.16, 1, 0.3, 1] }}
-          >
-            {w}&nbsp;
-          </motion.span>
-        </span>
-      ))}
-    </span>
+    <SplitText
+      text={text}
+      tag="span"
+      splitType="words"
+      effect="rise"
+      mask
+      delay={70}
+      duration={1}
+      trigger={trigger}
+      textAlign="left"
+      className={clsx("inline-block", className)}
+    />
   );
 }

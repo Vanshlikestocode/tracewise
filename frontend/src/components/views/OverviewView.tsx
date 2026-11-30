@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, FileText, FlaskConical, Loader2, Trash2, UploadCloud } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowUpRight, FlaskConical, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import clsx from "clsx";
 import { api, type Analysis, type Health, type Overview } from "@/lib/api";
 import { ErrorState, PageHeader, useApi } from "../AppShell";
 import { AnimatedNumber, Pulse } from "../motion";
+import HoldButton from "../kokonutui/hold-button";
+import FileUpload from "../watermelon/file-upload";
 
 export function OverviewView() {
   const router = useRouter();
@@ -18,9 +21,7 @@ export function OverviewView() {
   const maxMb = health.data?.limits.max_upload_mb;
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [drag, setDrag] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-
+  
   const pending = analyses.data?.some((a) => a.status === "queued" || a.status === "running");
   const { reload: reloadAnalyses } = analyses;
   const { reload: reloadOverview } = overview;
@@ -40,27 +41,29 @@ export function OverviewView() {
       const a = await api<Analysis>("/api/analyses", { method: "POST", body: form });
       router.push(`/app/analyses/${a.id}`);
     } catch (e) {
-      setUploadError(e instanceof Error ? e.message : "Upload failed");
+      const message = e instanceof Error ? e.message : "Upload failed";
+      setUploadError(message);
+      toast.error(message);
       setUploading(false);
     }
   }
 
-  function uploadFile(file: File | undefined) {
-    if (!file) return;
-    if (maxMb && file.size > maxMb * 1024 * 1024) {
-      setUploadError(`${file.name} is ${(file.size / 2 ** 20).toFixed(1)} MB; this server accepts up to ${maxMb} MB per file.`);
-      return;
-    }
+  function uploadFile(file: File) {
     const form = new FormData();
     form.append("file", file);
     start(form);
   }
 
+  // Called by Kokonut's HoldButton only after a full press-and-hold, so no confirm() dialog.
   async function remove(a: Analysis) {
-    if (!confirm(`Delete "${a.name}" and its incidents? This cannot be undone.`)) return;
-    await api(`/api/analyses/${a.id}`, { method: "DELETE" });
-    analyses.setData((list) => list?.filter((x) => x.id !== a.id) ?? null);
-    reloadOverview();
+    try {
+      await api(`/api/analyses/${a.id}`, { method: "DELETE" });
+      analyses.setData((list) => list?.filter((x) => x.id !== a.id) ?? null);
+      reloadOverview();
+      toast.success(`Deleted "${a.name}" and its incidents`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Delete failed");
+    }
   }
 
   const o = overview.data;
@@ -103,56 +106,28 @@ export function OverviewView() {
         </p>
       ) : null}
 
-      <motion.div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDrag(true);
-        }}
-        onDragLeave={() => setDrag(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDrag(false);
-          uploadFile(e.dataTransfer.files[0]);
-        }}
-        animate={{ scale: drag ? 1.01 : 1, borderColor: drag ? "rgba(127,179,184,0.7)" : "rgba(33,49,57,1)" }}
-        className="relative mt-8 overflow-clip rounded-lg border border-dashed bg-surface/60 p-8"
-      >
-        <div className="relative flex flex-wrap items-center gap-6">
-          <motion.div animate={{ y: drag ? -6 : [0, -4, 0] }} transition={drag ? {} : { duration: 3, repeat: Infinity }} className="rounded-lg border border-line bg-raised p-4">
-            <UploadCloud className="h-7 w-7 text-signal" />
-          </motion.div>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-medium">Drop a log file to analyze</h2>
-            <p className="mt-1 text-sm text-muted">
-              Plain-text logs{maxMb ? ` up to ${maxMb} MB` : ""}. The model was trained on HDFS; other formats parse, but their
-              templates count as unseen.
-            </p>
-          </div>
-          <input ref={input} type="file" accept=".log,.txt,text/plain" className="hidden" onChange={(e) => uploadFile(e.target.files?.[0])} />
-          <div className="flex gap-3">
-            <button
-              disabled={uploading}
-              onClick={() => input.current?.click()}
-              className="flex items-center gap-2 rounded-md border border-line bg-raised px-4 py-2.5 text-sm hover:border-faint disabled:opacity-50"
-            >
-              <FileText className="h-4 w-4" /> Choose file
-            </button>
-            <button
-              disabled={uploading}
-              onClick={() => {
-                const f = new FormData();
-                f.append("use_sample", "true");
-                start(f);
-              }}
-              className="flex items-center gap-2 rounded-md bg-signal px-4 py-2.5 text-sm font-medium text-ink disabled:opacity-50"
-            >
-              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FlaskConical className="h-4 w-4" />}
-              Run demo sample
-            </button>
-          </div>
-        </div>
-        {uploadError && <p role="alert" className="relative mt-4 text-sm text-ember">{uploadError}</p>}
-      </motion.div>
+      <FileUpload
+        className="mt-8"
+        busy={uploading}
+        maxFileSize={maxMb}
+        onFile={uploadFile}
+        description="Plain-text logs. The model was trained on HDFS; other formats parse, but their templates count as unseen."
+        actions={
+          <button
+            disabled={uploading}
+            onClick={() => {
+              const f = new FormData();
+              f.append("use_sample", "true");
+              start(f);
+            }}
+            className="flex items-center gap-2 rounded-md bg-signal px-4 py-2.5 text-sm font-medium text-ink disabled:opacity-50"
+          >
+            {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FlaskConical className="h-4 w-4" />}
+            Run demo sample
+          </button>
+        }
+      />
+      {uploadError && <p role="alert" className="mt-3 text-sm text-ember">{uploadError}</p>}
 
       <h2 className="mt-12 mb-4 text-sm font-medium text-muted">Analyses</h2>
       {analyses.error && <ErrorState message={analyses.error} retry={reloadAnalyses} />}
@@ -198,9 +173,16 @@ export function OverviewView() {
                   <div className="text-xs text-faint">incidents</div>
                 </div>
               )}
-              <button aria-label={`Delete ${a.name}`} onClick={() => remove(a)} className="rounded-lg p-2 text-faint opacity-0 hover:bg-raised hover:text-ember group-hover:opacity-100 focus:opacity-100">
-                <Trash2 className="h-4 w-4" />
-              </button>
+              <HoldButton
+                variant="ember"
+                aria-label={`Hold to delete ${a.name}`}
+                holdDuration={900}
+                resetAfter={0}
+                onHoldComplete={() => remove(a)}
+                className="h-8 min-w-0 px-3 text-xs"
+              >
+                Hold to delete
+              </HoldButton>
               <Link href={`/app/analyses/${a.id}`} aria-label="Open" className="text-faint group-hover:text-signal">
                 <ArrowUpRight className="h-5 w-5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
               </Link>

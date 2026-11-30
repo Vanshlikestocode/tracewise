@@ -3,9 +3,14 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
+import { animate, stagger } from "animejs";
+import { useRef, useState } from "react";
 import { ArrowLeft, Bot, Check, Loader2, RefreshCw, X } from "lucide-react";
 import clsx from "clsx";
+import { toast } from "sonner";
+import { useAnime } from "@/lib/anime";
+import AITextLoading from "../kokonutui/ai-text-loading";
+import { FluidTabs } from "../watermelon/fluid-tabs";
 import { api, type Brief, type Incident, type IncidentDetail, type Session } from "@/lib/api";
 import { ErrorState, PageHeader, SeverityBadge, useApi } from "../AppShell";
 
@@ -14,27 +19,42 @@ function Sequence({ session, dictionary }: { session: Session; dictionary: Recor
   const countFlags = new Set(session.flags.filter((f) => f.kind === "count").map((f) => f.event));
   const [hover, setHover] = useState<number | null>(null);
   const tokens = [...session.events, ...(session.events.length === session.n_events ? ["END"] : [])];
+  const root = useRef<HTMLDivElement>(null);
+  // anime.js: tokens stagger in left to right, then each flagged step pulses twice.
+  useAnime(
+    root,
+    () => {
+      const n = tokens.length;
+      animate(".tok", { opacity: [0, 1], y: [8, 0], scale: [0.85, 1], delay: stagger(Math.min(25, 1200 / Math.max(n, 1))), duration: 360, ease: "outQuad" });
+      animate(".tok-flag", {
+        scale: [1, 1.18, 1],
+        boxShadow: ["0 0 0 0 rgba(217,112,46,0)", "0 0 0 4px rgba(217,112,46,0.45)", "0 0 0 1px rgba(217,112,46,0.6)"],
+        delay: Math.min(n * 25, 1200) + 150,
+        duration: 700,
+        loop: 1,
+        ease: "inOutSine",
+      });
+    },
+    [session.key],
+  );
   return (
     <div>
-      <div className="flex flex-wrap gap-1.5">
+      <div ref={root} className="flex flex-wrap gap-1.5">
         {tokens.map((e, i) => {
           const f = flagged.get(i);
           return (
-            <motion.button
+            <button
               key={`${session.key}-${i}`}
-              initial={{ opacity: 0, y: 8, scale: 0.8 }}
-              animate={f ? { opacity: 1, y: 0, scale: [1, 1.15, 1], boxShadow: ["0 0 0 0 rgba(217,112,46,0)", "0 0 0 3px rgba(217,112,46,0.45)", "0 0 0 1px rgba(217,112,46,0.6)"] } : { opacity: 1, y: 0, scale: 1 }}
-              transition={{ delay: Math.min(i * 0.025, 1.2), duration: f ? 0.8 : 0.3 }}
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(null)}
               onFocus={() => setHover(i)}
               className={clsx(
-                "rounded-md px-2 py-1 font-mono text-xs",
-                f ? "bg-ember/20 text-ember ring-1 ring-ember/60" : countFlags.has(e) ? "bg-amber/15 text-amber ring-1 ring-amber/40" : "bg-raised text-muted hover:text-fg",
+                "tok rounded-md px-2 py-1 font-mono text-xs",
+                f ? "tok-flag bg-ember/20 text-ember ring-1 ring-ember/60" : countFlags.has(e) ? "bg-amber/15 text-amber ring-1 ring-amber/40" : "bg-raised text-muted hover:text-fg",
               )}
             >
               {e}
-            </motion.button>
+            </button>
           );
         })}
       </div>
@@ -92,9 +112,13 @@ function BriefPanel({ incident, onBrief }: { incident: IncidentDetail; onBrief: 
     setBusy(true);
     setError(null);
     try {
-      onBrief(await api<Brief>(`/api/incidents/${incident.id}/brief`, { method: "POST" }));
+      const brief = await api<Brief>(`/api/incidents/${incident.id}/brief`, { method: "POST" });
+      onBrief(brief);
+      if (brief.source.startsWith("llm")) toast.success("Brief drafted and every citation checked");
+      else toast.message("Showing the rule-based brief", { description: brief.note });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed");
+      toast.error("Couldn't generate a brief");
     } finally {
       setBusy(false);
     }
@@ -112,9 +136,13 @@ function BriefPanel({ incident, onBrief }: { incident: IncidentDetail; onBrief: 
       {error && <p role="alert" className="relative mt-4 text-sm text-ember">{error}</p>}
       {busy && (
         <div className="relative mt-5 space-y-2">
-          <div className="skeleton h-4 w-full" />
-          <div className="skeleton h-4 w-5/6" />
-          <div className="skeleton h-4 w-2/3" />
+          <AITextLoading
+            texts={["Reading the session…", "Comparing with normal order…", "Drafting the brief…", "Checking every citation…"]}
+            label="Generating incident brief"
+            interval={1800}
+            showElapsed
+            className="text-sm text-muted"
+          />
           <p className="pt-2 text-xs text-faint">Asking the local model. Its answer is checked against the templates it was shown.</p>
         </div>
       )}
@@ -154,8 +182,13 @@ export function IncidentView() {
   const [selected, setSelected] = useState(0);
 
   async function patch(body: Partial<Pick<Incident, "status" | "verdict">>) {
-    const updated = await api<Incident>(`/api/incidents/${id}`, { method: "PATCH", body: JSON.stringify(body) });
-    setData((d) => (d ? { ...d, ...updated } : d));
+    try {
+      const updated = await api<Incident>(`/api/incidents/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+      setData((d) => (d ? { ...d, ...updated } : d));
+      toast.success(body.verdict ? `Marked as ${body.verdict.replace("_", " ")}` : `Status set to ${body.status}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Update failed");
+    }
   }
 
   if (error) return <ErrorState message={error} retry={reload} />;
@@ -177,14 +210,12 @@ export function IncidentView() {
       </div>
 
       <div className="mt-6 flex flex-wrap gap-3">
-        <div className="flex rounded-md border border-line bg-surface p-1 text-sm" role="group" aria-label="Status">
-          {(["open", "acknowledged", "resolved"] as const).map((s) => (
-            <button key={s} onClick={() => patch({ status: s })} className="relative rounded-lg px-3 py-1.5 capitalize">
-              {inc.status === s && <motion.span layoutId="status-pill" className="absolute inset-0 rounded-lg bg-raised ring-1 ring-line" />}
-              <span className={clsx("relative", inc.status === s ? "text-fg" : "text-muted")}>{s}</span>
-            </button>
-          ))}
-        </div>
+        <FluidTabs
+          label="Incident status"
+          value={inc.status}
+          onChange={(v) => patch({ status: v as Incident["status"] })}
+          tabs={(["open", "acknowledged", "resolved"] as const).map((v) => ({ id: v, label: v }))}
+        />
         <motion.button whileTap={{ scale: 0.95 }} onClick={() => patch({ verdict: "true_positive" })} className={clsx("flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm", inc.verdict === "true_positive" ? "border-signal/50 bg-signal/10 text-signal" : "border-line text-muted hover:text-fg")}>
           <Check className="h-4 w-4" /> Real incident
         </motion.button>

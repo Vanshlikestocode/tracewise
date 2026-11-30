@@ -3,36 +3,42 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { animate, stagger } from "animejs";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import clsx from "clsx";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { C, EChart } from "../charts/EChart";
 import type { AnalysisDetail, Severity } from "@/lib/api";
 import { ErrorState, PageHeader, SeverityBadge, useApi } from "../AppShell";
 import { AnimatedNumber } from "../motion";
-
-const tooltipStyle = {
-  contentStyle: { background: "#131d24", border: "1px solid #213139", borderRadius: 12, fontSize: 12 },
-  labelStyle: { color: "#a3b2b0" },
-};
+import { useAnime } from "@/lib/anime";
+import { FluidTabs } from "../watermelon/fluid-tabs";
 
 function Processing({ status }: { status: string }) {
   const steps = ["Parsing lines into templates", "Grouping events by session", "Scoring sequences and counts", "Clustering incidents"];
   const [i, setI] = useState(0);
+  const rings = useRef<HTMLDivElement>(null);
+  // anime.js: three counter-rotating rings with staggered speeds.
+  useAnime(
+    rings,
+    () => {
+      animate(".ring-cw", { rotate: 360, duration: stagger(1800, { start: 2400 }), ease: "linear", loop: true });
+      animate(".ring-ccw", { rotate: -360, duration: 3300, ease: "linear", loop: true });
+    },
+    [],
+  );
   useEffect(() => {
     const id = setInterval(() => setI((x) => (x + 1) % steps.length), 900);
     return () => clearInterval(id);
   }, [steps.length]);
   return (
     <div className="card grid place-items-center py-24">
-      <div className="relative h-28 w-28">
+      <div ref={rings} className="relative h-28 w-28">
         {[0, 1, 2].map((r) => (
-          <motion.div
+          <div
             key={r}
-            className="absolute inset-0 rounded-full border border-signal/40"
-            style={{ scale: 1 - r * 0.22 }}
-            animate={{ rotate: r % 2 ? -360 : 360, borderTopColor: ["rgba(127,179,184,1)", "rgba(234,220,200,1)", "rgba(127,179,184,1)"] }}
-            transition={{ duration: 2.4 + r, repeat: Infinity, ease: "linear" }}
+            className={clsx("absolute rounded-full border border-deep border-t-signal", r % 2 ? "ring-ccw" : "ring-cw")}
+            style={{ inset: `${r * 14}px` }}
           />
         ))}
         <div className="absolute inset-0 grid place-items-center font-mono text-xs text-signal">{status}</div>
@@ -61,7 +67,7 @@ export function AnalysisView() {
   const timeline = useMemo(() => {
     // Bucket to ~120 points so long logs stay readable.
     const t = a?.timeline ?? [];
-    const step = Math.max(1, Math.ceil(t.length / 120));
+    const step = Math.max(1, Math.ceil(t.length / 600)); // zoomable chart: keep minute resolution for normal logs
     const out: { minute: string; lines: number; anomalies: number }[] = [];
     for (let i = 0; i < t.length; i += step) {
       const chunk = t.slice(i, i + step);
@@ -69,6 +75,84 @@ export function AnalysisView() {
     }
     return out;
   }, [a?.timeline]);
+
+  const timelineOption = useMemo(
+    () => ({
+      animationDuration: 1400,
+      animationEasing: "cubicOut" as const,
+      grid: { left: 44, right: 36, top: 14, bottom: 56 },
+      tooltip: { trigger: "axis" },
+      xAxis: { type: "category", boundaryGap: false, data: timeline.map((t) => t.minute), axisLabel: { hideOverlap: true } },
+      yAxis: [
+        { type: "value", minInterval: 1 },
+        { type: "value", minInterval: 1, position: "right", splitLine: { show: false }, axisLabel: { color: C.orange } },
+      ],
+      dataZoom: [
+        { type: "inside" },
+        {
+          type: "slider",
+          height: 18,
+          bottom: 8,
+          borderColor: C.line,
+          backgroundColor: "transparent",
+          fillerColor: "rgba(46,111,115,0.35)",
+          handleStyle: { color: C.teal, borderColor: C.teal },
+          moveHandleStyle: { color: C.deep },
+          textStyle: { color: C.faint },
+          dataBackground: { lineStyle: { color: C.deep }, areaStyle: { color: C.pine } },
+        },
+      ],
+      series: [
+        {
+          name: "Log lines",
+          type: "line",
+          smooth: true,
+          showSymbol: false,
+          data: timeline.map((t) => t.lines),
+          lineStyle: { width: 1.5, color: C.teal },
+          areaStyle: { color: C.teal, opacity: 0.1 },
+        },
+        {
+          name: "Anomalous sessions",
+          type: "bar",
+          yAxisIndex: 1,
+          barMaxWidth: 6,
+          data: timeline.map((t) => t.anomalies),
+          itemStyle: { color: C.orange, borderRadius: [2, 2, 0, 0] },
+        },
+      ],
+    }),
+    [timeline],
+  );
+
+  const histogramOption = useMemo(() => {
+    const h = a?.score_histogram ?? [];
+    const cut = h.findIndex((b) => b.above_threshold);
+    return {
+      animationDuration: 1200,
+      animationEasing: "cubicOut" as const,
+      grid: { left: 40, right: 12, top: 14, bottom: 28 },
+      tooltip: {
+        trigger: "axis",
+        axisPointer: { type: "shadow" },
+        formatter: (p: { dataIndex: number }[]) => `score ≥ ${h[p[0].dataIndex].from}<br/><b>${h[p[0].dataIndex].count}</b> sessions`,
+      },
+      xAxis: { type: "category", data: h.map((b) => b.from) },
+      yAxis: { type: "log", logBase: 10, min: 1 },
+      series: [
+        {
+          type: "bar",
+          barCategoryGap: "18%",
+          // log axes cannot show 0: empty bins are left blank
+          data: h.map((b) => ({ value: b.count || "-", itemStyle: { color: b.above_threshold ? C.orange : C.deep, borderRadius: [2, 2, 0, 0] } })),
+          markLine:
+            cut >= 0
+              ? { symbol: "none", silent: true, label: { show: false }, lineStyle: { color: C.orange, type: "dashed" }, data: [{ xAxis: cut }] }
+              : undefined,
+        },
+      ],
+    };
+  }, [a?.score_histogram]);
 
   if (error) return <ErrorState message={error} retry={reload} />;
   if (!a) return <div className="skeleton h-96" />;
@@ -114,66 +198,33 @@ export function AnalysisView() {
       <div className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="card p-5">
           <h3 className="text-sm font-medium">Volume and anomalous sessions over time</h3>
-          <div className="mt-4 h-60">
+          <div className="mt-4">
             {timeline.length ? (
-              <ResponsiveContainer>
-                <AreaChart data={timeline}>
-                  <defs>
-                    <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0" stopColor="#7fb3b8" stopOpacity={0.35} />
-                      <stop offset="1" stopColor="#7fb3b8" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="ga" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0" stopColor="#d9702e" stopOpacity={0.6} />
-                      <stop offset="1" stopColor="#d9702e" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid stroke="#213139" vertical={false} />
-                  <XAxis dataKey="minute" stroke="#667a7c" fontSize={11} tickLine={false} minTickGap={40} />
-                  <YAxis yAxisId="l" stroke="#667a7c" fontSize={11} tickLine={false} axisLine={false} width={44} />
-                  <YAxis yAxisId="a" orientation="right" stroke="#d9702e" fontSize={11} tickLine={false} axisLine={false} width={28} allowDecimals={false} />
-                  <Tooltip {...tooltipStyle} />
-                  <Area yAxisId="l" type="monotone" dataKey="lines" stroke="#7fb3b8" fill="url(#gl)" strokeWidth={1.5} animationDuration={1400} />
-                  <Area yAxisId="a" type="stepAfter" dataKey="anomalies" stroke="#d9702e" fill="url(#ga)" strokeWidth={1.5} animationDuration={1800} />
-                </AreaChart>
-              </ResponsiveContainer>
+              <EChart option={timelineOption} height={260} label="Log lines per minute with anomalous sessions overlaid" />
             ) : (
-              <div className="grid h-full place-items-center text-sm text-faint">No timestamps found in this log.</div>
+              <div className="grid h-60 place-items-center text-sm text-faint">No timestamps found in this log.</div>
             )}
           </div>
+          <p className="mt-1 text-xs text-faint">Scroll or drag the slider to zoom into a time range.</p>
         </motion.div>
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.22 }} className="card p-5">
           <h3 className="text-sm font-medium">Session score distribution</h3>
-          <div className="mt-4 h-60">
-            <ResponsiveContainer>
-              <BarChart data={a.score_histogram}>
-                <CartesianGrid stroke="#213139" vertical={false} />
-                <XAxis dataKey="from" stroke="#667a7c" fontSize={11} tickLine={false} />
-                <YAxis scale="log" domain={[0.8, "auto"]} allowDataOverflow stroke="#667a7c" fontSize={11} tickLine={false} axisLine={false} width={40} />
-                <Tooltip {...tooltipStyle} formatter={(v) => [v, "sessions"]} labelFormatter={(l) => `score ≥ ${l}`} />
-                <ReferenceLine x={a.score_histogram.find((h) => h.above_threshold)?.from} stroke="#d9702e" strokeDasharray="4 4" />
-                <Bar dataKey="count" radius={[4, 4, 0, 0]} animationDuration={1200}>
-                  {a.score_histogram.map((h, i) => (
-                    <Cell key={i} fill={h.above_threshold ? "#d9702e" : "#2e6f73"} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="mt-4">
+            <EChart option={histogramOption} height={260} label="Histogram of session anomaly scores with the alert threshold marked" />
           </div>
-          <p className="mt-2 text-xs text-faint">Log scale. Orange bars are past the alert threshold.</p>
+          <p className="mt-1 text-xs text-faint">Log scale. Orange bars are past the alert threshold.</p>
         </motion.div>
       </div>
 
       <div className="mt-10 flex flex-wrap items-center gap-3">
         <h2 className="text-lg font-medium">Incidents</h2>
-        <div className="ml-auto flex rounded-md border border-line bg-surface p-1 text-sm">
-          {(["all", "high", "medium", "low"] as const).map((k) => (
-            <button key={k} onClick={() => setSev(k)} className="relative rounded-lg px-3 py-1.5 capitalize">
-              {sev === k && <motion.span layoutId="sev-pill" className="absolute inset-0 rounded-lg bg-raised" />}
-              <span className={clsx("relative", sev === k ? "text-fg" : "text-muted")}>{k}</span>
-            </button>
-          ))}
-        </div>
+        <FluidTabs
+          className="ml-auto"
+          label="Filter incidents by severity"
+          value={sev}
+          onChange={(v) => setSev(v as Severity | "all")}
+          tabs={(["all", "high", "medium", "low"] as const).map((k) => ({ id: k, label: k }))}
+        />
       </div>
       {a.incidents.length === 0 ? (
         <div className="card mt-4 p-10 text-center">

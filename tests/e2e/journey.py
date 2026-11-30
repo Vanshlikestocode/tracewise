@@ -99,9 +99,9 @@ def main() -> int:
         t = time.time()
         total = incidents.count()
         high = incidents.filter(has=page.get_by_text("high", exact=True)).count()
-        page.get_by_role("button", name="high").click()
+        page.get_by_role("tab", name="high").click()
         expect(incidents).to_have_count(high)  # waits out the exit animation
-        page.get_by_role("button", name="all").click()
+        page.get_by_role("tab", name="all").click()
         expect(incidents).to_have_count(total)
         step(f"severity filter (high: {high})", t)
 
@@ -109,7 +109,7 @@ def main() -> int:
         incidents.first.click()
         expect(page.get_by_role("heading", name="Session replay")).to_be_visible()
         page.get_by_role("button", name="Real incident").click()
-        page.get_by_role("button", name="acknowledged").click()
+        page.get_by_role("tab", name="acknowledged").click()
         page.get_by_role("button", name="Generate").click()
         expect(page.get_by_text("Likely cause")).to_be_visible(timeout=120_000)
         source = page.locator("text=/llm:|^rules$/").first.inner_text()

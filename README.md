@@ -30,7 +30,7 @@ Commercial AIOps tools do this kind of detection, but they are cloud services: y
 | ![Analysis dashboard](assets/screenshots/04-analysis-dashboard.jpg) | ![Incident triage with LLM brief](assets/screenshots/05b-incident-llm-brief.jpg) |
 | **Analysis dashboard**: volume vs anomalous sessions over time, score distribution against the alert threshold, incidents by severity, template statistics. | **Incident triage**: session replay with the flagged step, the model's top expectations at that step, a grounded brief from a local LLM, and status and verdict tracking. |
 | ![Landing](assets/screenshots/01-landing-hero.jpg) | ![Model card](assets/screenshots/06-model-card.jpg) |
-| **Landing page** with a live-scoring log stream, scroll-driven pipeline and animated results. | **Model card**: precision-recall curves and every baseline, straight from the evaluation run. |
+| **Landing page** with a live-scoring log stream, a scroll-driven pipeline (anime.js icon drawing), and animated results (React Bits counters). | **Model card**: precision-recall curves and every baseline, straight from the evaluation run. |
 
 **Features**
 - Upload any plain-text log, or run the bundled real HDFS sample (22,693 lines from the held-out period).
@@ -91,7 +91,16 @@ Loghub HDFS_v1, chronological split by session first appearance: 50% train, 10% 
 
 ## Technologies
 
-Python 3.12+ · FastAPI · SQLAlchemy 2 · Alembic · PostgreSQL (Neon) / SQLite · PyTorch 2 (training) · numpy (serving) · scikit-learn (baselines) · Ollama · Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Motion · Recharts · Vercel · Docker · GitHub Actions · Playwright · ruff · pip-audit
+Python 3.12+ · FastAPI · SQLAlchemy 2 · Alembic · PostgreSQL (Neon) / SQLite · PyTorch 2 (training) · numpy (serving) · scikit-learn (baselines) · Ollama · Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Vercel · Docker · GitHub Actions · Playwright · ruff · pip-audit
+
+**Frontend libraries**, all restyled to the project palette:
+- **Apache ECharts 6:** every chart. The timeline zooms by scroll and slider; the score histogram uses a log scale; the model card shows the precision-recall curves.
+- **anime.js 4:** the logo line drawing itself, stage icons drawing their strokes on scroll, session-replay tokens staggering in with the flagged step pulsing, and the processing loader.
+- **React Bits:** CountUp for every metric, SplitText for headlines, Magnet for the main buttons.
+- **Watermelon UI:** the file-upload dropzone, and fluid tabs for the severity filter and incident status. The upload component's cloud providers were removed so no keys reach the browser.
+- **Kokonut UI:** hold-to-delete instead of a confirm dialog, and the AI text-loading state while a brief is generated.
+- **Sonner:** success and error toasts.
+- **Motion:** layout and route transitions.
 
 ## Run it locally
 

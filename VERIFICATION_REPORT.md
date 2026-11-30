@@ -189,3 +189,29 @@ Both are re-checked in the browser: the document width equals the viewport, and 
 During the work, the dev server kept serving a stale stylesheet after the theme change. Turbopack's cache had to be cleared; the production build was unaffected.
 
 **Re-verified after the redesign:** lint, `tsc`, both client test suites, the production build, the e2e twice against the production build (LLM briefs from llama3.2), and one live e2e on the redeployed site (9/9, 0 console errors). Screenshots and launch visuals were regenerated from the new UI.
+
+## Addendum: frontend rebuilt on the user's library stack (2026-12-01)
+
+Requested stack: React Bits, Watermelon UI, Kokonut UI, Apache ECharts and anime.js. Registry components were installed with the shadcn CLI (`components.json` registers the `@react-bits`, `@kokonutui` and `@watermelon` registries).
+
+**Integration**
+- **Charts:** all three charts moved from Recharts to tree-shaken ECharts 6 with a palette theme. Recharts was removed.
+- **Counters and headlines:** CountUp, SplitText and Magnet replace the hand-written versions.
+- **Upload and filters:** Watermelon's file-upload and fluid-tabs.
+- **Destructive and loading states:** Kokonut's hold-to-confirm replaces `confirm()`, and Kokonut's AI text loading covers brief generation.
+- **anime.js:** drives the logo, the stage icons, the session-replay stagger and pulse, and the loader. A scoped hook reverts everything on unmount and skips it all for reduced-motion users.
+
+**Changes to third-party code**
+- Watermelon's file-upload shipped S3, Cloudinary and custom-API "providers" that put API keys in the browser, plus provider instances created at module load. These were removed.
+- Its extra icon libraries were replaced with lucide.
+- Two React Compiler rule violations in vendored code were fixed:
+  - Magnet wrote a ref during render.
+  - Kokonut's AI loader called setState synchronously in an effect.
+- Light-mode-only colour classes were remapped to the palette.
+
+**Verification**
+- Lint, `tsc`, both client test suites, `npm audit` (0 vulnerabilities) and the production build all pass.
+- The e2e passes twice against the production build. The severity filter and incident status are now ARIA tabs, and the e2e selectors were updated to match.
+- One live e2e passed on the redeployed site (9/9, 0 console errors).
+- The ECharts tooltip, the tab filter (5 high-severity incidents) and the anime.js logo draw were checked in the browser.
+- The backend is unchanged.

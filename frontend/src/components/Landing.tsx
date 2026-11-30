@@ -8,6 +8,8 @@ import clsx from "clsx";
 import { Logo } from "./Logo";
 import { LogStream } from "./LogStream";
 import { AnimatedNumber, Magnetic, Reveal, Tilt, WordsIn } from "./motion";
+import { animate, stagger, svg } from "animejs";
+import { useAnime } from "@/lib/anime";
 import evalSummary from "@/data/eval-summary.json";
 
 const R = evalSummary.results as Record<string, { auc_pr: number | null; f1: number; precision: number; recall: number }>;
@@ -96,7 +98,7 @@ function Hero() {
           <h1 className="font-display text-[clamp(2.6rem,5vw,4.4rem)] leading-[1.02] tracking-tight">
             <WordsIn text="Find the incident" />
             <br />
-            <WordsIn text="in the noise." delay={0.25} className="text-ember" />
+            <WordsIn text="in the noise." className="text-ember" />
           </h1>
           <motion.p
             initial={{ opacity: 0, y: 16 }}
@@ -173,6 +175,20 @@ function HowItWorks() {
   const fill = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
   const [active, setActive] = useState(0);
   useMotionValueEvent(scrollYProgress, "change", (v) => setActive(Math.min(STAGES.length - 1, Math.floor(v * STAGES.length))));
+  // anime.js: the active stage's icon redraws its strokes each time the stage lights up.
+  const stages = useRef<HTMLDivElement>(null);
+  useAnime(
+    stages,
+    () => {
+      animate(svg.createDrawable(`[data-stage="${active}"] svg :is(path, line, rect, circle, polyline)`), {
+        draw: ["0 0", "0 1"],
+        duration: 900,
+        delay: stagger(80),
+        ease: "inOutQuad",
+      });
+    },
+    [active],
+  );
   return (
     <section id="how" ref={ref} className="relative mx-auto max-w-6xl px-6 py-32">
       <Reveal className="max-w-2xl">
@@ -186,7 +202,7 @@ function HowItWorks() {
           <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-line" />
           <motion.div className="absolute left-1/2 top-0 w-px -translate-x-1/2 bg-signal" style={{ height: fill }} />
         </div>
-        <div className="space-y-6">
+        <div ref={stages} className="space-y-6">
           {STAGES.map((s, i) => (
             <motion.div
               key={s.title}
@@ -195,7 +211,7 @@ function HowItWorks() {
               className={clsx("card relative overflow-clip p-7", i === active && "border-signal/40")}
             >
               <div className="relative flex items-start gap-5">
-                <div className={clsx("rounded-md border p-3 transition-colors", i <= active ? "border-signal/40 text-signal" : "border-line text-faint")}>
+                <div data-stage={i} className={clsx("rounded-md border p-3 transition-colors", i <= active ? "border-signal/40 text-signal" : "border-line text-faint")}>
                   <s.icon className="h-5 w-5" />
                 </div>
                 <div className="flex-1">
