@@ -3,5 +3,5 @@ torch>=2.5
 scikit-learn>=1.5
 pytest>=8
 ruff>=0.6
-playwright>=1.48
+playwright>=1.65.2
 pip-audit>=2.7
