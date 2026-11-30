@@ -1,5 +1,5 @@
 frontend
-data
+/data
 .venv
 tests
 assets

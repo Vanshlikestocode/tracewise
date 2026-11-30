@@ -1,0 +1,59 @@
+{
+ "meta": {
+  "n_templates": 43,
+  "splits": {
+   "train": {
+    "sessions": 287530,
+    "anomaly_rate": 0.0354
+   },
+   "val": {
+    "sessions": 57506,
+    "anomaly_rate": 0.0172
+   },
+   "test": {
+    "sessions": 230025,
+    "anomaly_rate": 0.0247
+   }
+  },
+  "train_normal_sessions": 277360,
+  "dataset": "Loghub HDFS_v1 (CC-BY-4.0)"
+ },
+ "results": {
+  "deeplog_lstm": {
+   "auc_pr": 0.8895,
+   "f1": 0.8122,
+   "precision": 0.9009,
+   "recall": 0.7394
+  },
+  "pca_spe": {
+   "auc_pr": 0.764,
+   "f1": 0.8439,
+   "precision": 0.8466,
+   "recall": 0.8412
+  },
+  "isolation_forest": {
+   "auc_pr": 0.0363,
+   "f1": 0.1119,
+   "precision": 0.0595,
+   "recall": 0.9345
+  },
+  "unseen_template_rule": {
+   "auc_pr": null,
+   "f1": 0.0035,
+   "precision": 1.0,
+   "recall": 0.0018
+  },
+  "tracewise_fused": {
+   "auc_pr": 0.9218,
+   "f1": 0.8162,
+   "precision": 0.9103,
+   "recall": 0.7398
+  },
+  "supervised_reference": {
+   "auc_pr": 0.9295,
+   "f1": 0.8803,
+   "precision": 0.9719,
+   "recall": 0.8044
+  }
+ }
+}
