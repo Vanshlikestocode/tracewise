@@ -1,0 +1,10 @@
+.venv
+data
+frontend
+tests
+assets
+**/__pycache__
+**/*.db
+.env*
+.vercel
+ai-engine/artifacts/deeplog.pt

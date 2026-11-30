@@ -1,0 +1,13 @@
+frontend
+data
+.venv
+tests
+assets
+docs
+database
+.claude
+ai-engine/artifacts/deeplog.pt
+ai-engine/scripts
+**/__pycache__
+**/*.db
+.env
