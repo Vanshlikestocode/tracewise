@@ -152,7 +152,6 @@ function Ticker() {
     [testSessions.toLocaleString(), "held-out test sessions"],
     [String(R.tracewise_fused.auc_pr), "AUC-PR without labels"],
     ["0", "bytes sent to a cloud LLM"],
-    ["Loghub", "HDFS_v1 · CC-BY-4.0"],
   ];
   return (
     <div className="relative border-y border-line bg-surface/60 py-5 overflow-clip">
@@ -298,6 +297,13 @@ function Results() {
             );
           })}
         </div>
+        <p className="mt-10 text-xs text-faint">
+          Source data:{" "}
+          <a href="https://github.com/logpai/loghub" target="_blank" rel="noreferrer" className="underline decoration-line underline-offset-4 hover:text-muted">
+            Loghub HDFS_v1
+          </a>{" "}
+          (Zhu et al., ISSRE 2023), used under CC BY 4.0.
+        </p>
       </div>
     </section>
   );
@@ -329,7 +335,7 @@ function TriagePreview() {
           <div className="card relative overflow-clip p-6 font-mono text-[12.5px]">
             <div className="mb-5 flex items-center gap-2 text-xs">
               <span className="rounded-md bg-ember/15 px-2.5 py-1 text-ember ring-1 ring-ember/30">high</span>
-              <span className="text-faint">incident · 2 sessions · demo sample</span>
+              <span className="text-faint">Example incident · 2 sessions</span>
             </div>
             <div className="mb-4 text-fg">NameSystem.addStoredBlock: Redundant addStoredBlock request…</div>
             <div className="flex flex-wrap gap-1.5">
@@ -382,9 +388,16 @@ function Footer() {
             </Magnetic>
           </div>
         </Reveal>
-        <div className="mt-24 flex flex-wrap items-center justify-between gap-4 text-sm text-faint">
+        <div className="mt-24 flex flex-wrap items-center justify-between gap-x-10 gap-y-6 border-t border-line pt-10 text-sm text-faint">
           <Logo />
-          <span>Demo data: Loghub HDFS_v1 (Zhu et al., ISSRE 2023), CC-BY-4.0.</span>
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-7 gap-y-3">
+            <a href="#how" className="hover:text-fg transition-colors">How it works</a>
+            <a href="#results" className="hover:text-fg transition-colors">Results</a>
+            <a href="#triage" className="hover:text-fg transition-colors">Triage</a>
+            <Link href="/login" className="hover:text-fg transition-colors">Sign in</Link>
+            <Link href="/signup" className="hover:text-fg transition-colors">Get started</Link>
+          </nav>
+          <span>© Tracewise</span>
         </div>
       </div>
     </footer>

@@ -123,7 +123,7 @@ export function OverviewView() {
             className="flex items-center gap-2 rounded-md bg-signal px-4 py-2.5 text-sm font-medium text-ink disabled:opacity-50"
           >
             {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FlaskConical className="h-4 w-4" />}
-            Run demo sample
+            Try the sample log
           </button>
         }
       />
@@ -141,7 +141,7 @@ export function OverviewView() {
       {analyses.data?.length === 0 && (
         <div className="card grid place-items-center p-12 text-center">
           <p className="font-display text-2xl">Nothing analyzed yet</p>
-          <p className="mt-2 max-w-sm text-sm text-muted">Run the demo sample: 22,693 real HDFS lines from the held-out test period, about 3% of sessions anomalous.</p>
+          <p className="mt-2 max-w-sm text-sm text-muted">Drop in a log above, or try the sample: 22,693 real HDFS lines, about 3% of sessions anomalous.</p>
         </div>
       )}
       <motion.ul layout className="space-y-3">

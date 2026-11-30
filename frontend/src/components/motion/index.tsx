@@ -36,18 +36,15 @@ export function AnimatedNumber({
   className?: string;
 }) {
   if (value == null) return <span className={clsx("tabular-nums", className)}>—</span>;
+  const final = Number(value.toFixed(decimals)).toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + suffix;
+  // Screen readers and crawlers get the real value, not the count-up's starting 0.
   return (
-    <CountUp
-      key={value}
-      to={value}
-      decimals={decimals}
-      separator=","
-      suffix={suffix}
-      duration={1.4}
-      easing="expo"
-      trigger="view"
-      className={clsx("tabular-nums", className)}
-    />
+    <span className={clsx("tabular-nums", className)}>
+      <span className="sr-only">{final}</span>
+      <span aria-hidden="true">
+        <CountUp key={value} to={value} decimals={decimals} separator="," suffix={suffix} duration={1.4} easing="expo" trigger="view" />
+      </span>
+    </span>
   );
 }
 

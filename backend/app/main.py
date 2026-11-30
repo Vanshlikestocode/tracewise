@@ -341,7 +341,7 @@ async def create_analysis(
     user: User = Depends(current_user),
 ):
     if use_sample:
-        text, label = SAMPLE_LOG.read_text(), "HDFS sample (Loghub, held-out test period)"
+        text, label = SAMPLE_LOG.read_text(), "Sample: HDFS cluster logs"
     elif file is not None:
         buf = bytearray()
         while chunk := await file.read(1024 * 1024):

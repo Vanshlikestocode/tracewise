@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { LogOut } from "lucide-react";
-import { API_URL, token, type Health, type User } from "@/lib/api";
+import { token, type Health, type User } from "@/lib/api";
 import { ErrorState, PageHeader, useApi } from "../AppShell";
 import { Pulse } from "../motion";
 
@@ -44,8 +44,11 @@ export function SettingsView() {
 
       <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} className="card mt-6">
         <h2 className="border-b border-line px-6 py-4 font-medium">System</h2>
-        <Row label="API">
-          <span className="font-mono">{API_URL}</span>
+        <Row label="Server">
+          <span className="flex items-center gap-2">
+            <Pulse tone={health.data ? "signal" : health.error ? "ember" : "faint"} />
+            {health.data ? "Connected" : health.error ? "Unreachable" : "…"}
+          </span>
         </Row>
         <Row label="Anomaly model">
           {health.data ? (

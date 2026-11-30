@@ -88,10 +88,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-faint">Local LLM</span>
+              <span className="text-faint">Briefs</span>
               <span className="flex items-center gap-2">
                 <Pulse tone={health ? (health.llm.reachable ? "signal" : "amber") : "faint"} />
-                {health ? (health.llm.reachable && health.llm.model_available ? "ready" : "rules mode") : "…"}
+                {health ? (health.llm.reachable && health.llm.model_available ? "local LLM" : "rule-based") : "…"}
               </span>
             </div>
           </div>

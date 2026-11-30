@@ -143,10 +143,10 @@ function BriefPanel({ incident, onBrief }: { incident: IncidentDetail; onBrief: 
             showElapsed
             className="text-sm text-muted"
           />
-          <p className="pt-2 text-xs text-faint">Asking the local model. Its answer is checked against the templates it was shown.</p>
+          <p className="pt-2 text-xs text-faint">Every template the brief cites is checked against this incident before it is shown.</p>
         </div>
       )}
-      {!busy && !b && <p className="relative mt-4 text-sm text-muted">Drafts a short explanation with a local LLM (Ollama). Nothing leaves this machine.</p>}
+      {!busy && !b && <p className="relative mt-4 text-sm text-muted">Drafts a plain-language explanation of this incident with a self-hosted model or the built-in rule engine. Your logs are never sent to a third-party AI service.</p>}
       {!busy && b && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="relative mt-5 space-y-4 text-sm leading-relaxed">
           <p>{b.summary}</p>
