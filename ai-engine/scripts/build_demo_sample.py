@@ -16,4 +16,6 @@ from app.main import SAMPLE_LOG, SAMPLE_RESULT, engine, slim_sample  # noqa: E40
 
 result = slim_sample(engine().analyze(io.StringIO(SAMPLE_LOG.read_text())))
 SAMPLE_RESULT.write_text(json.dumps(result, separators=(",", ":")))
-print(f"wrote {SAMPLE_RESULT.relative_to(ROOT)}: {SAMPLE_RESULT.stat().st_size / 1024:.0f} KB, {len(result['incidents'])} incidents, {len(result['sessions'])} sessions")
+print(
+    f"wrote {SAMPLE_RESULT.relative_to(ROOT)}: {SAMPLE_RESULT.stat().st_size / 1024:.0f} KB, {len(result['incidents'])} incidents, {len(result['sessions'])} sessions"
+)

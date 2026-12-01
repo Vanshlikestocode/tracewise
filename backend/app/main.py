@@ -275,7 +275,12 @@ def _purge_expired_demos(db, limit: int = 50) -> int:
     try:
         cutoff = now() - DEMO_TTL
         ids = list(
-            db.scalars(select(User.id).where(User.email.like(f"%@{DEMO_DOMAIN}"), User.created_at < cutoff).order_by(User.id).limit(limit))
+            db.scalars(
+                select(User.id)
+                .where(User.email.like(f"%@{DEMO_DOMAIN}"), User.created_at < cutoff)
+                .order_by(User.id)
+                .limit(limit)
+            )
         )
         if ids:
             analyses = select(Analysis.id).where(Analysis.owner_id.in_(ids))
@@ -527,7 +532,11 @@ def list_incidents(
 ):
     """Incidents across all of the user's analyses, most urgent first (the overview inbox)."""
     with SessionLocal() as db:
-        q = select(Incident, Analysis.name).join(Analysis, Incident.analysis_id == Analysis.id).where(Analysis.owner_id == user.id)
+        q = (
+            select(Incident, Analysis.name)
+            .join(Analysis, Incident.analysis_id == Analysis.id)
+            .where(Analysis.owner_id == user.id)
+        )
         if state:
             q = q.where(Incident.status == state)
         # shortcut: loads every incident in the workspace and sorts in Python; move ordering + LIMIT into SQL if workspaces grow large

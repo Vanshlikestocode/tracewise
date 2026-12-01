@@ -361,6 +361,7 @@ def test_demo_ipv6_visitors_share_a_limit_per_64():
 def test_demo_uploads_are_throttled(client):
     _, h = _demo(client)
     codes = [
-        client.post("/api/analyses", files={"file": ("a.log", b"2024-01-01 10:00:00 INFO x\n")}, headers=h).status_code for _ in range(11)
+        client.post("/api/analyses", files={"file": ("a.log", b"2024-01-01 10:00:00 INFO x\n")}, headers=h).status_code
+        for _ in range(11)
     ]
     assert codes[:10] == [202] * 10 and codes[10] == 429
