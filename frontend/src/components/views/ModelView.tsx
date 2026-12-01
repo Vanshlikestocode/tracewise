@@ -1,11 +1,11 @@
 "use client";
 
-import { motion } from "motion/react";
 import clsx from "clsx";
 import { C, EChart } from "../charts/EChart";
 import type { ModelCard } from "@/lib/api";
 import { ErrorState, PageHeader, useApi } from "../AppShell";
-import { AnimatedNumber, Reveal } from "../motion";
+import { Reveal } from "../motion";
+import { StatStrip } from "../product";
 
 const LABELS: Record<string, string> = {
   tracewise_fused: "Tracewise (LSTM + PCA, conformal fusion)",
@@ -49,35 +49,35 @@ export function ModelView() {
 
   return (
     <>
-      <PageHeader eyebrow="Model card" title={<>What the model <span className="text-muted">actually</span> scores</>} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          ["Test AUC-PR", fused.test_auc_pr ?? 0, 3],
-          ["Test precision", fused.test.precision, 3],
-          ["Test recall", fused.test.recall, 3],
-          ["Test F1", fused.test.f1, 3],
-        ].map(([l, v, d], i) => (
-          <motion.div key={l as string} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }} className="card p-5">
-            <div className="text-xs text-faint">{l}</div>
-            <div className="mt-2 text-3xl font-semibold text-signal">
-              <AnimatedNumber value={v as number} decimals={d as number} />
-            </div>
-          </motion.div>
-        ))}
-      </div>
-      <p className="mt-3 text-sm text-muted">
-        {meta.dataset} · {meta.n_templates} templates · trained on {meta.train_normal_sessions.toLocaleString()} normal sessions ·
-        tested on {meta.splits.test.sessions.toLocaleString()} later sessions ({(meta.splits.test.anomaly_rate * 100).toFixed(2)}% anomalous)
-      </p>
+      <PageHeader
+        title="Model card"
+        meta={
+          <>
+            <span>Trained on {meta.train_normal_sessions.toLocaleString()} normal sessions</span>
+            <span className="text-line" aria-hidden>/</span>
+            <span>Tested on {meta.splits.test.sessions.toLocaleString()} later sessions ({(meta.splits.test.anomaly_rate * 100).toFixed(2)}% anomalous)</span>
+          </>
+        }
+      />
+      <StatStrip
+        stats={[
+          { label: "Test AUC-PR", value: fused.test_auc_pr ?? 0, decimals: 3, tone: "text-signal", sub: "ranking quality, no labels used" },
+          { label: "Test precision", value: fused.test.precision, decimals: 3 },
+          { label: "Test recall", value: fused.test.recall, decimals: 3 },
+          { label: "Test F1", value: fused.test.f1, decimals: 3 },
+          { label: "Event templates", value: meta.n_templates },
+        ]}
+      />
+      <p className="mt-3 text-xs text-faint">Data: {meta.dataset}.</p>
 
-      <Reveal className="card mt-8 p-6">
-        <h3 className="text-sm font-medium">Precision-recall on the held-out test period</h3>
-        <div className="mt-4">
+      <Reveal className="panel mt-6 overflow-clip">
+        <h3 className="panel-head">Precision-recall on the held-out test period</h3>
+        <div className="p-5">
           <EChart option={prOption} height={340} label="Precision-recall curves for the fused detector and its baselines" />
         </div>
       </Reveal>
 
-      <Reveal className="card mt-8 overflow-x-auto">
+      <Reveal className="panel mt-6 overflow-x-auto">
         <table className="w-full whitespace-nowrap text-sm">
           <thead className="text-left text-xs text-faint">
             <tr className="border-b border-line">
@@ -107,14 +107,14 @@ export function ModelView() {
         </table>
       </Reveal>
 
-      <Reveal className="mt-8 grid gap-4 md:grid-cols-2">
-        <div className="card p-6 text-sm leading-relaxed text-muted">
+      <Reveal className="mt-6 grid gap-6 md:grid-cols-2">
+        <div className="panel p-5 text-sm leading-relaxed text-muted">
           <h3 className="mb-2 font-medium text-fg">Protocol</h3>
           Templates are mined on the first 60% of log lines only. Sessions are ordered by first appearance: 50% train (normal
           sessions only), 10% validation, 40% test. Half of the validation normals calibrate the conformal p-values, and the rest of
           validation picks the threshold, which is then frozen for test.
         </div>
-        <div className="card p-6 text-sm leading-relaxed text-muted">
+        <div className="panel p-5 text-sm leading-relaxed text-muted">
           <h3 className="mb-2 font-medium text-fg">Known limits</h3>
           The threshold tuned on validation (1.7% anomalous) transfers imperfectly to test (2.5%), so F1 trails the PCA baseline even
           though ranking (AUC-PR) is clearly better. Sessions ending in a rare template that also appears in some normal training

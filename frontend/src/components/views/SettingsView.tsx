@@ -22,10 +22,10 @@ export function SettingsView() {
   const health = useApi<Health>("/api/health");
   return (
     <>
-      <PageHeader eyebrow="Settings" title="Workspace" />
+      <PageHeader title="Settings" meta={<span>Your account and how this workspace runs</span>} />
       {me.error && <ErrorState message={me.error} retry={me.reload} />}
-      <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="card">
-        <h2 className="border-b border-line px-6 py-4 font-medium">Account</h2>
+      <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="panel max-w-3xl overflow-clip">
+        <h2 className="panel-head">Account</h2>
         <Row label="Name">{me.data?.name ?? "…"}</Row>
         <Row label="Email">{me.data?.email ?? "…"}</Row>
         <Row label="Member since">{me.data ? new Date(me.data.created_at).toLocaleDateString() : "…"}</Row>
@@ -42,8 +42,8 @@ export function SettingsView() {
         </Row>
       </motion.section>
 
-      <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} className="card mt-6">
-        <h2 className="border-b border-line px-6 py-4 font-medium">System</h2>
+      <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} className="panel mt-6 max-w-3xl overflow-clip">
+        <h2 className="panel-head">System</h2>
         <Row label="Server">
           <span className="flex items-center gap-2">
             <Pulse tone={health.data ? "signal" : health.error ? "ember" : "faint"} />

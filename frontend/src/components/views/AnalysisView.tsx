@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { animate, stagger } from "animejs";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { toast } from "sonner";
 import clsx from "clsx";
 import { C, EChart } from "../charts/EChart";
-import type { AnalysisDetail, Severity } from "@/lib/api";
+import { api, type AnalysisDetail, type Severity } from "@/lib/api";
 import { ErrorState, PageHeader, SeverityBadge, useApi } from "../AppShell";
-import { AnimatedNumber } from "../motion";
+import HoldButton from "../kokonutui/hold-button";
+import { StatStrip, Template, fmtLogTime } from "../product";
 import { useAnime } from "@/lib/anime";
 import { FluidTabs } from "../watermelon/fluid-tabs";
 
@@ -32,7 +34,7 @@ function Processing({ status }: { status: string }) {
     return () => clearInterval(id);
   }, [steps.length]);
   return (
-    <div className="card grid place-items-center py-24">
+    <div className="panel grid place-items-center py-24">
       <div ref={rings} className="relative h-28 w-28">
         {[0, 1, 2].map((r) => (
           <div
@@ -54,6 +56,7 @@ function Processing({ status }: { status: string }) {
 
 export function AnalysisView() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const { data: a, error, reload } = useApi<AnalysisDetail>(`/api/analyses/${id}`);
   const [sev, setSev] = useState<Severity | "all">("all");
 
@@ -157,13 +160,23 @@ export function AnalysisView() {
   if (error) return <ErrorState message={error} retry={reload} />;
   if (!a) return <div className="skeleton h-96" />;
 
-  const back = (
-    <Link href="/app" className="mb-6 inline-flex items-center gap-2 text-sm text-muted hover:text-fg">
-      <ArrowLeft className="h-4 w-4" /> All analyses
-    </Link>
+  async function remove() {
+    try {
+      await api(`/api/analyses/${id}`, { method: "DELETE" });
+      toast.success(`Deleted "${a!.name}" and its incidents`);
+      router.push("/app");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Delete failed");
+    }
+  }
+  const crumbs = [{ href: "/app", label: "Overview" }];
+  const del = (
+    <HoldButton variant="ember" aria-label={`Hold to delete ${a.name}`} holdDuration={900} resetAfter={0} onHoldComplete={remove} className="h-9 min-w-0 px-3.5 text-sm">
+      Hold to delete
+    </HoldButton>
   );
-  if (busy) return (<>{back}<PageHeader eyebrow={`Analysis #${a.id}`} title={a.name} /><Processing status={a.status} /></>);
-  if (a.status === "failed") return (<>{back}<PageHeader eyebrow={`Analysis #${a.id}`} title={a.name} /><ErrorState message={a.error ?? "Analysis failed"} /></>);
+  if (busy) return (<><PageHeader crumbs={crumbs} title={a.name} meta={<span>Analysis #{a.id}</span>} /><Processing status={a.status} /></>);
+  if (a.status === "failed") return (<><PageHeader crumbs={crumbs} title={a.name} meta={<span>Analysis #{a.id}</span>}>{del}</PageHeader><ErrorState message={a.error ?? "Analysis failed"} /></>);
 
   const s = a.summary!;
   const incidents = a.incidents.filter((i) => sev === "all" || i.severity === sev);
@@ -172,52 +185,57 @@ export function AnalysisView() {
 
   return (
     <>
-      {back}
-      <PageHeader eyebrow={`Analysis #${a.id} · ${s.start?.replace("T", " ") ?? "no timestamps"} → ${s.end?.replace("T", " ") ?? ""}`} title={a.name} />
+      <PageHeader
+        crumbs={crumbs}
+        title={a.name}
+        meta={
+          <>
+            <span>{s.start ? `${fmtLogTime(s.start)} → ${fmtLogTime(s.end)}` : "No timestamps in this log"}</span>
+            <span className="text-line" aria-hidden>/</span>
+            <span>Processed in {(s.processing_ms / 1000).toFixed(1)} s</span>
+          </>
+        }
+      >
+        {del}
+      </PageHeader>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        {[
-          ["Lines", s.lines],
-          ["Sessions", s.sessions],
-          ["Anomalous", s.anomalous_sessions],
-          ["Incidents", s.incidents],
-          ["Unseen lines", s.unseen_lines],
-        ].map(([label, v], i) => (
-          <motion.div key={label} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="card p-4">
-            <div className="text-xs text-faint">{label}</div>
-            <div className={clsx("mt-1.5 text-2xl font-semibold", (label === "Anomalous" || label === "Incidents") && Number(v) > 0 && "text-ember")}>
-              <AnimatedNumber value={Number(v)} />
-            </div>
-          </motion.div>
-        ))}
-      </div>
+      <StatStrip
+        stats={[
+          { label: "Lines", value: s.lines },
+          { label: "Sessions", value: s.sessions },
+          { label: "Anomalous", value: s.anomalous_sessions, tone: s.anomalous_sessions ? "text-ember" : undefined, sub: s.sessions ? `${((100 * s.anomalous_sessions) / s.sessions).toFixed(1)}% of sessions` : undefined },
+          { label: "Incidents", value: s.incidents, tone: s.incidents ? "text-ember" : undefined },
+          { label: "Unseen lines", value: s.unseen_lines, sub: "templates the model never saw" },
+        ]}
+      />
       <p className="mt-3 text-xs text-faint">
-        Processed in {s.processing_ms} ms · alert threshold −ln p &gt; {thr.toFixed(2)} (a session rarer than about 1 in {Math.round(Math.exp(thr)).toLocaleString()} normal ones)
+        Alert threshold −ln p &gt; {thr.toFixed(2)}: a session is flagged when it is rarer than about 1 in {Math.round(Math.exp(thr)).toLocaleString()} normal ones.
       </p>
 
-      <div className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="card p-5">
-          <h3 className="text-sm font-medium">Volume and anomalous sessions over time</h3>
-          <div className="mt-4">
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="panel overflow-clip">
+          <h3 className="panel-head">Volume and anomalous sessions over time</h3>
+          <div className="px-5 pt-4">
             {timeline.length ? (
               <EChart option={timelineOption} height={260} label="Log lines per minute with anomalous sessions overlaid" />
             ) : (
               <div className="grid h-60 place-items-center text-sm text-faint">No timestamps found in this log.</div>
             )}
           </div>
-          <p className="mt-1 text-xs text-faint">Scroll or drag the slider to zoom into a time range.</p>
+          <p className="px-5 pb-4 pt-1 text-xs text-faint">Scroll or drag the slider to zoom into a time range.</p>
         </motion.div>
-        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.22 }} className="card p-5">
-          <h3 className="text-sm font-medium">Session score distribution</h3>
-          <div className="mt-4">
+        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.22 }} className="panel overflow-clip">
+          <h3 className="panel-head">Session score distribution</h3>
+          <div className="px-5 pt-4">
             <EChart option={histogramOption} height={260} label="Histogram of session anomaly scores with the alert threshold marked" />
           </div>
-          <p className="mt-1 text-xs text-faint">Log scale. Orange bars are past the alert threshold.</p>
+          <p className="px-5 pb-4 pt-1 text-xs text-faint">Log scale. Orange bars are past the alert threshold.</p>
         </motion.div>
       </div>
 
       <div className="mt-10 flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-medium">Incidents</h2>
+        <h2 className="text-lg font-semibold tracking-tight">Incidents</h2>
+        <span className="font-mono text-sm text-faint">{incidents.length}</span>
         <FluidTabs
           className="ml-auto"
           label="Filter incidents by severity"
@@ -227,31 +245,34 @@ export function AnalysisView() {
         />
       </div>
       {a.incidents.length === 0 ? (
-        <div className="card mt-4 p-10 text-center">
-          <p className="font-display text-2xl">No incidents</p>
+        <div className="panel mt-4 p-12 text-center">
+          <p className="text-lg font-medium">No incidents</p>
           <p className="mt-2 text-sm text-muted">Every session stayed under the alert threshold.</p>
         </div>
       ) : (
-        <motion.ul layout className="mt-4 space-y-2.5">
+        <motion.ul layout className="panel rows mt-4 overflow-clip">
           <AnimatePresence mode="popLayout">
             {incidents.map((inc, i) => (
-              <motion.li key={inc.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0, transition: { delay: i * 0.03 } }} exit={{ opacity: 0, scale: 0.97 }}>
-                <Link href={`/app/incidents/${inc.id}`} className="card group flex items-center gap-4 p-4 transition-colors hover:border-faint/60">
+              <motion.li key={inc.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { delay: i * 0.03 } }} exit={{ opacity: 0 }}>
+                <Link href={`/app/incidents/${inc.id}`} className="row-link group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-5 py-3.5">
                   <SeverityBadge severity={inc.severity} />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate font-mono text-[13px]">{inc.title}</div>
-                    <div className="mt-1 flex flex-wrap gap-1.5">
+                  <div className="min-w-0">
+                    <Template text={inc.title} className="line-clamp-2 text-sm sm:block sm:truncate" />
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-faint">
                       {inc.signature.map((e) => (
-                        <span key={e} className="rounded bg-ember/10 px-1.5 py-0.5 font-mono text-[11px] text-ember">{e}</span>
+                        <span key={e} className="rounded bg-ember/10 px-1.5 font-mono text-[11px] leading-5 text-ember">{e}</span>
                       ))}
-                      <span className="text-xs text-faint">· {inc.status}{inc.verdict ? ` · ${inc.verdict.replace("_", " ")}` : ""}</span>
+                      <span className="capitalize">{inc.status}</span>
+                      <span className="sm:hidden">· {inc.session_count} {inc.session_count === 1 ? "session" : "sessions"}</span>
+                      {inc.verdict && <span>· {inc.verdict === "true_positive" ? "confirmed" : "false positive"}</span>}
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="font-mono">{inc.session_count}</div>
-                    <div className="text-xs text-faint">sessions</div>
+                  <div className="flex items-center gap-3 text-xs text-faint">
+                    <span className="hidden sm:inline">
+                      <span className="font-mono text-sm text-fg">{inc.session_count}</span> {inc.session_count === 1 ? "session" : "sessions"}
+                    </span>
+                    <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:text-signal" aria-hidden />
                   </div>
-                  <ChevronRight className="h-4 w-4 text-faint transition-transform group-hover:translate-x-1 group-hover:text-signal" />
                 </Link>
               </motion.li>
             ))}
@@ -259,8 +280,8 @@ export function AnalysisView() {
         </motion.ul>
       )}
 
-      <h2 className="mt-12 mb-4 text-lg font-medium">Templates</h2>
-      <div className="card overflow-x-auto">
+      <h2 className="mt-12 mb-4 text-lg font-semibold tracking-tight">Templates</h2>
+      <div className="panel overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-faint">
             <tr className="border-b border-line">
@@ -274,7 +295,7 @@ export function AnalysisView() {
             {a.templates.slice(0, 25).map((t) => (
               <tr key={t.id} className="border-b border-line/60 last:border-0 hover:bg-raised/50">
                 <td className={clsx("px-4 py-2.5 font-mono", t.id.startsWith("N") ? "text-ember" : "text-muted")}>{t.id}</td>
-                <td className="max-w-xl truncate px-4 py-2.5 font-mono text-[12px]" title={t.template}>{t.template}</td>
+                <td className="max-w-xl truncate px-4 py-2.5 text-[13px]" title={t.template}><Template text={t.template} showSource /></td>
                 <td className="px-4 py-2.5 text-right font-mono tabular-nums">{t.count.toLocaleString()}</td>
                 <td className="px-4 py-2.5">
                   {t.flagged > 0 && (

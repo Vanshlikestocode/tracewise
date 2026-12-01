@@ -18,6 +18,8 @@ export interface FileUploadProps {
   title?: string;
   description?: ReactNode;
   actions?: ReactNode;
+  /** Stacked layout for a narrow side panel. */
+  compact?: boolean;
   className?: string;
 }
 
@@ -38,6 +40,7 @@ export default function FileUpload({
   description,
   actions,
   className,
+  compact = false,
 }: FileUploadProps) {
   const [isDragOver, setIsDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -87,7 +90,7 @@ export default function FileUpload({
         setIsDragOver(false);
       }}
       className={cn(
-        "relative rounded-lg border border-dashed p-8 transition-colors",
+        "relative rounded-lg border border-dashed transition-colors", compact ? "p-5" : "p-8",
         isDragOver ? "border-signal bg-pine/40" : "border-line bg-surface hover:border-faint",
         className,
       )}
@@ -102,27 +105,27 @@ export default function FileUpload({
           e.target.value = ""; // allow re-selecting the same file
         }}
       />
-      <div className="flex flex-wrap items-center gap-6">
+      <div className={compact ? "flex flex-col gap-4" : "flex flex-wrap items-center gap-6"}>
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={busy}
           aria-label="Choose a log file"
           className={cn(
-            "grid h-14 w-14 place-items-center rounded-md border transition-colors",
+            "grid place-items-center rounded-md border transition-colors", compact ? "h-10 w-10" : "h-14 w-14",
             isDragOver ? "border-signal text-signal" : "border-line bg-raised text-signal hover:border-faint",
           )}
         >
-          <UploadCloud className="h-7 w-7" />
+          <UploadCloud className={compact ? "h-5 w-5" : "h-7 w-7"} />
         </button>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-medium">{title}</h2>
+          <h2 className={compact ? "text-sm font-medium" : "text-lg font-medium"}>{title}</h2>
           <p className="mt-1 text-sm text-muted">{description}</p>
           <p className="mt-1 text-xs text-faint">
             {maxFileSize ? `Up to ${maxFileSize} MB · ` : ""}Supported: {acceptedTypes.join(", ")}
           </p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-2.5">
           <button
             type="button"
             disabled={busy}

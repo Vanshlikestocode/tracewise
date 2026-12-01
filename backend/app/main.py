@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import io
+import ipaddress
 import json
 import logging
 import os
+import secrets
 import sys
 import threading
 import time
@@ -22,7 +24,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "ai-engine"))
@@ -177,8 +179,17 @@ class IncidentPatch(BaseModel):
     verdict: Literal["true_positive", "false_positive"] | None = None
 
 
+# Demo visitors get a throwaway account on a reserved, never-deliverable domain (RFC 2606 .invalid).
+DEMO_DOMAIN = "demo.tracewise.invalid"
+DEMO_TTL = timedelta(hours=24)
+
+
+def is_demo(u: User) -> bool:
+    return u.email.endswith("@" + DEMO_DOMAIN)
+
+
 def user_out(u: User) -> dict:
-    return {"id": u.id, "email": u.email, "name": u.name, "created_at": u.created_at.isoformat()}
+    return {"id": u.id, "email": u.email, "name": u.name, "created_at": u.created_at.isoformat(), "demo": is_demo(u)}
 
 
 def analysis_out(a: Analysis) -> dict:
@@ -228,6 +239,77 @@ def signup(body: SignupIn, request: Request):
         db.add(user)
         db.commit()
         return {"token": issue_token(user), "user": user_out(user)}
+
+
+SAMPLE_RESULT = ROOT / "ai-engine" / "samples" / "hdfs_sample.result.json"
+DEMO_CAP_PER_HOUR = 300  # site-wide: caps database growth even if many addresses are used
+
+
+def slim_sample(result: dict) -> dict:
+    """The sample analysis as stored for a demo: only the sessions its incidents show (about a third of the size)."""
+    keep = {k for inc in result["incidents"] for k in inc["session_keys"][:25]}
+    return {**result, "sessions": [x for x in result["sessions"] if x["key"] in keep]}
+
+
+@lru_cache(maxsize=1)
+def _sample_result() -> str:
+    """Precomputed sample analysis (scripts in tests keep it in sync with the model). JSON text, so every
+    demo gets its own fresh copy and nothing shared can be mutated."""
+    if SAMPLE_RESULT.exists():
+        return SAMPLE_RESULT.read_text()
+    with _engine_lock:  # fallback: compute once per process
+        return json.dumps(slim_sample(engine().analyze(io.StringIO(SAMPLE_LOG.read_text()))))
+
+
+def demo_throttle_key(ip: str) -> str:
+    """IPv6 visitors are counted per /64, since one host usually owns the whole block."""
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    return str(ipaddress.ip_network(f"{addr}/64", strict=False)) if addr.version == 6 else ip
+
+
+def _purge_expired_demos(db, limit: int = 50) -> int:
+    """Bulk-delete demo workspaces older than DEMO_TTL, oldest first; never blocks the visitor."""
+    try:
+        cutoff = now() - DEMO_TTL
+        ids = list(
+            db.scalars(select(User.id).where(User.email.like(f"%@{DEMO_DOMAIN}"), User.created_at < cutoff).order_by(User.id).limit(limit))
+        )
+        if ids:
+            analyses = select(Analysis.id).where(Analysis.owner_id.in_(ids))
+            db.execute(delete(Incident).where(Incident.analysis_id.in_(analyses)))
+            db.execute(delete(Analysis).where(Analysis.owner_id.in_(ids)))
+            db.execute(delete(User).where(User.id.in_(ids)))
+            db.commit()
+        return len(ids)
+    except Exception:
+        db.rollback()
+        log.exception("demo purge failed; continuing")
+        return 0
+
+
+@app.post("/api/auth/demo", status_code=201)
+def start_demo(request: Request):
+    """One click, no sign-up: a temporary workspace with the sample log already analysed."""
+    throttle(f"demo:{demo_throttle_key(client_ip(request))}", limit=8, window=3600)
+    throttle("demo:all", limit=DEMO_CAP_PER_HOUR, window=3600)
+    result = json.loads(_sample_result())
+    with SessionLocal() as db:
+        _purge_expired_demos(db)
+        user = User(email=f"visitor-{secrets.token_hex(6)}@{DEMO_DOMAIN}", name="Demo visitor", password_hash="!demo-no-password")  # noqa: S106 - not a hash: verify_password always rejects it, so no password login
+        db.add(user)
+        db.flush()
+        a = Analysis(owner_id=user.id, name="Sample: HDFS cluster logs", status="done", finished_at=now())
+        a.summary = result["summary"]
+        a.result = {k: v for k, v in result.items() if k != "incidents"}
+        db.add(a)
+        db.flush()
+        for inc in result["incidents"]:
+            db.add(Incident(analysis_id=a.id, **inc))
+        db.commit()
+        return {"token": issue_token(user), "user": user_out(user), "analysis_id": a.id}
 
 
 @app.post("/api/auth/validate-email")
@@ -340,6 +422,8 @@ async def create_analysis(
     name: str | None = Form(None, max_length=200),
     user: User = Depends(current_user),
 ):
+    if is_demo(user):
+        throttle(f"demo-analysis:{user.id}", limit=10, window=3600)  # demo accounts cost nothing to create
     if use_sample:
         text, label = SAMPLE_LOG.read_text(), "Sample: HDFS cluster logs"
     elif file is not None:
@@ -430,6 +514,28 @@ def owned_incident(db, incident_id: int, user: User) -> Incident:
     if i is None or i.analysis.owner_id != user.id:
         raise HTTPException(404, "Incident not found")
     return i
+
+
+SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2}
+
+
+@app.get("/api/incidents")
+def list_incidents(
+    state: Literal["open", "acknowledged", "resolved"] | None = Query(None, alias="status"),
+    limit: int = Query(50, ge=1, le=200),
+    user: User = Depends(current_user),
+):
+    """Incidents across all of the user's analyses, most urgent first (the overview inbox)."""
+    with SessionLocal() as db:
+        q = select(Incident, Analysis.name).join(Analysis, Incident.analysis_id == Analysis.id).where(Analysis.owner_id == user.id)
+        if state:
+            q = q.where(Incident.status == state)
+        # shortcut: loads every incident in the workspace and sorts in Python; move ordering + LIMIT into SQL if workspaces grow large
+        rows = [{**incident_out(i), "analysis_name": name} for i, name in db.execute(q).all()]
+    for r in rows:
+        r.pop("brief")
+    rows.sort(key=lambda r: (SEVERITY_RANK.get(r["severity"], 3), -r["max_score"], -r["session_count"], r["id"]))
+    return rows[:limit]
 
 
 @app.get("/api/incidents/{incident_id}")

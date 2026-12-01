@@ -8,6 +8,7 @@ import { ArrowRight, Check, Eye, EyeOff, Loader2, X } from "lucide-react";
 import clsx from "clsx";
 import { api, ApiError, token, type User } from "@/lib/api";
 import { emailError, emailSuggestion, passwordRules, passwordStrength } from "@/lib/validation";
+import { DemoButton } from "./DemoButton";
 import { Logo } from "./Logo";
 
 type Field = "name" | "email" | "password";
@@ -90,7 +91,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
         className="card relative w-full max-w-md p-9 backdrop-blur"
       >
-        <Link href="/" aria-label="Tracewise home">
+        <Link href="/" aria-label="Tracewise home" className="inline-flex min-h-11 items-center">
           <Logo />
         </Link>
         <h1 className="mt-8 font-display text-4xl">{signup ? "Create your workspace" : "Welcome back"}</h1>
@@ -218,9 +219,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </form>
         <p className="mt-6 text-center text-sm text-muted">
           {signup ? "Already have an account? " : "New to Tracewise? "}
-          <Link href={signup ? "/login" : "/signup"} className="text-fg underline-offset-4 hover:underline">
+          <Link href={signup ? "/login" : "/signup"} className="inline-flex min-h-11 items-center px-1 text-fg underline-offset-4 hover:underline">
             {signup ? "Sign in" : "Create one"}
           </Link>
+        </p>
+        <p className="mt-1 text-center text-sm text-muted">
+          Just looking? <DemoButton variant="link" label="Try the live demo, no sign-up" />
         </p>
       </motion.div>
     </main>

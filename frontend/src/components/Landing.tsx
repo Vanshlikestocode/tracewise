@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { motion, useScroll, useTransform, useMotionValueEvent } from "motion/react";
 import { useRef, useState } from "react";
-import { ArrowRight, Binary, Brain, GitMerge, ListChecks, ShieldCheck } from "lucide-react";
+import { Binary, Brain, GitMerge, ListChecks, ShieldCheck } from "lucide-react";
 import clsx from "clsx";
+import { DemoButton } from "./DemoButton";
 import { Logo } from "./Logo";
 import { LogStream } from "./LogStream";
 import { AnimatedNumber, Magnetic, Reveal, Tilt, WordsIn } from "./motion";
@@ -67,9 +68,7 @@ function Nav() {
         </div>
         <div className="ml-auto flex items-center gap-3 text-sm">
           <Link href="/login" className="px-3 py-2 text-muted hover:text-fg transition-colors">Sign in</Link>
-          <Link href="/signup" className="rounded-md bg-fg px-4 py-2 font-medium text-ink hover:bg-signal transition-colors">
-            Get started
-          </Link>
+          <DemoButton variant="nav" label="Live demo" />
         </div>
       </nav>
     </motion.header>
@@ -116,17 +115,12 @@ function Hero() {
             className="mt-10 flex flex-wrap items-center gap-4"
           >
             <Magnetic>
-              <Link
-                href="/signup"
-                className="group inline-flex items-center gap-2 rounded-md bg-fg px-6 py-3.5 font-medium text-ink transition-colors hover:bg-signal"
-              >
-                Analyze a log
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </Link>
+              <DemoButton />
             </Magnetic>
             <a href="#results" className="rounded-md border border-line px-6 py-3.5 text-muted hover:border-faint hover:text-fg transition-colors">
               See the evaluation
             </a>
+            <p className="basis-full text-sm text-faint">No sign-up. Opens a real workspace with a sample log already analysed.</p>
           </motion.div>
         </motion.div>
         <motion.div
@@ -380,12 +374,13 @@ function Footer() {
           <h2 className="font-display text-[clamp(2.2rem,4.4vw,3.6rem)] leading-[1.05]">
             Your next outage is <span className="text-ember">already in the logs.</span>
           </h2>
-          <div className="mt-10 flex justify-center">
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
             <Magnetic>
-              <Link href="/signup" className="inline-flex items-center gap-2 rounded-md bg-fg px-7 py-4 font-medium text-ink hover:bg-signal transition-colors">
-                Start a workspace <ArrowRight className="h-4 w-4" />
-              </Link>
+              <DemoButton />
             </Magnetic>
+            <Link href="/signup" className="rounded-md border border-line px-6 py-3.5 text-muted transition-colors hover:border-faint hover:text-fg">
+              Create an account
+            </Link>
           </div>
         </Reveal>
         <div className="mt-24 flex flex-wrap items-center justify-between gap-x-10 gap-y-6 border-t border-line pt-10 text-sm text-faint">

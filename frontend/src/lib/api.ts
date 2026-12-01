@@ -1,7 +1,7 @@
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const TOKEN_KEY = "tracewise.token";
 
-export type User = { id: number; email: string; name: string; created_at: string };
+export type User = { id: number; email: string; name: string; created_at: string; demo?: boolean };
 
 export type Summary = {
   lines: number;
@@ -43,6 +43,9 @@ export type Incident = {
   verdict: "true_positive" | "false_positive" | null;
   brief: Brief | null;
 };
+
+/** An incident as listed in the cross-analysis inbox (no brief, plus its analysis name). */
+export type InboxIncident = Omit<Incident, "brief"> & { analysis_name: string };
 
 export type Brief = {
   summary: string;
@@ -187,4 +190,17 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new ApiError(res.status, detail || `Request failed (${res.status})`, fields);
   }
   return res.status === 204 ? (undefined as T) : res.json();
+}
+
+let demoInFlight: Promise<void> | null = null;
+
+/** One click, no sign-up: a temporary workspace with the sample log already analysed. Shared by every demo
+ *  button on the page, so a second click (on any of them) joins the first request instead of making another. */
+export function startDemo(): Promise<void> {
+  demoInFlight ??= api<{ token: string; user: User; analysis_id: number }>("/api/auth/demo", { method: "POST" })
+    .then((r) => token.set(r.token))
+    .finally(() => {
+      demoInFlight = null;
+    });
+  return demoInFlight;
 }

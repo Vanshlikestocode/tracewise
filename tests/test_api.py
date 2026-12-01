@@ -87,10 +87,20 @@ def test_full_journey(client):
     ov = client.get("/api/overview", headers=h).json()
     assert ov["analyses"] >= 1 and ov["triage_precision"] == 1.0
 
+    inbox = client.get("/api/incidents?status=acknowledged", headers=h).json()
+    assert [r["id"] for r in inbox] == [iid] and inbox[0]["analysis_name"] == a["name"]
+    everything = client.get("/api/incidents", headers=h).json()
+    assert len(everything) == len(a["incidents"]) and "brief" not in everything[0]
+    order = ["high", "medium", "low"]
+    assert [r["severity"] for r in everything] == sorted((r["severity"] for r in everything), key=order.index)
+    assert len(client.get("/api/incidents?limit=2", headers=h).json()) == 2
+    assert client.get("/api/incidents?status=bogus", headers=h).status_code == 422
+
     # another user cannot see or touch it
     other = auth(client, "eve@example.com", "Eve")
     assert client.get(f"/api/analyses/{aid}", headers=other).status_code == 404
     assert client.get(f"/api/incidents/{iid}", headers=other).status_code == 404
+    assert client.get("/api/incidents", headers=other).json() == []
     assert client.patch(f"/api/incidents/{iid}", json={"status": "resolved"}, headers=other).status_code == 404
     assert client.delete(f"/api/analyses/{aid}", headers=other).status_code == 404
 
@@ -249,3 +259,108 @@ def test_failed_analysis_hides_internals(client, monkeypatch):
     aid = client.post("/api/analyses", data={"use_sample": "true"}, headers=h).json()["id"]
     a = client.get(f"/api/analyses/{aid}", headers=h).json()
     assert a["status"] == "failed" and "/secret" not in a["error"] and "reference" in a["error"]
+
+
+def _demo(client):
+    r = client.post("/api/auth/demo")
+    assert r.status_code == 201, r.text
+    d = r.json()
+    return d, {"Authorization": f"Bearer {d['token']}"}
+
+
+def test_demo_opens_a_ready_workspace(client):
+    d, h = _demo(client)
+    assert d["user"]["demo"] is True and d["user"]["email"].endswith("@demo.tracewise.invalid")
+    me = client.get("/api/auth/me", headers=h).json()
+    assert me["demo"] is True and me["id"] == d["user"]["id"]
+    a = client.get(f"/api/analyses/{d['analysis_id']}", headers=h).json()
+    assert a["status"] == "done" and a["summary"]["sessions"] == 1340 and a["incidents"] and a["timeline"]
+    inbox = client.get("/api/incidents?status=open", headers=h).json()
+    assert inbox and all(i["analysis_id"] == d["analysis_id"] for i in inbox)
+    # the full product works: triage, brief, own uploads
+    iid = inbox[0]["id"]
+    assert client.patch(f"/api/incidents/{iid}", json={"verdict": "true_positive"}, headers=h).status_code == 200
+    assert client.post(f"/api/incidents/{iid}/brief", headers=h).status_code == 200
+    up = client.post("/api/analyses", files={"file": ("mine.log", b"2024-01-01 10:00:00 ERROR odd thing\n")}, headers=h)
+    assert up.status_code == 202
+    assert client.get("/api/auth/me").status_code == 401  # and real accounts are unaffected
+    assert auth(client, "real@example.com", "Real")["Authorization"]
+
+
+def test_demo_workspaces_are_isolated(client):
+    a, ha = _demo(client)
+    b, hb = _demo(client)
+    assert a["user"]["id"] != b["user"]["id"]
+    assert client.get(f"/api/analyses/{a['analysis_id']}", headers=hb).status_code == 404
+    assert all(i["analysis_id"] == b["analysis_id"] for i in client.get("/api/incidents", headers=hb).json())
+
+
+def test_demo_account_cannot_log_in_with_a_password(client):
+    d, _ = _demo(client)
+    for pw in ("!demo-no-password", "", "anything123"):
+        r = client.post("/api/auth/login", json={"email": d["user"]["email"], "password": pw or "x"})
+        assert r.status_code in (401, 422)
+
+
+def test_demo_creation_is_rate_limited(client):
+    codes = [client.post("/api/auth/demo").status_code for _ in range(10)]
+    assert codes[:8] == [201] * 8 and codes[8:] == [429, 429]
+
+
+def test_expired_demo_workspaces_are_deleted(client):
+    from datetime import timedelta
+
+    from app.db import Analysis, Incident, SessionLocal, User, now
+    from sqlalchemy import select
+
+    old, _ = _demo(client)
+    fresh, _ = _demo(client)  # newer ids exist, so SQLite can't hand the old ids to the next visitor
+    with SessionLocal() as db:
+        u = db.get(User, old["user"]["id"])
+        u.created_at = now() - timedelta(hours=25)
+        db.commit()
+    _demo(client)  # any new demo purges expired ones
+    with SessionLocal() as db:
+        assert db.get(User, old["user"]["id"]) is None
+        assert db.get(Analysis, old["analysis_id"]) is None
+        assert db.scalar(select(Incident).where(Incident.analysis_id == old["analysis_id"])) is None
+        assert db.get(User, fresh["user"]["id"]) is not None  # live demos are kept
+        assert db.get(Analysis, fresh["analysis_id"]) is not None
+
+
+def test_precomputed_demo_sample_matches_the_model():
+    import io
+    import json
+
+    from app.main import SAMPLE_LOG, SAMPLE_RESULT, engine, slim_sample
+
+    fresh = slim_sample(engine().analyze(io.StringIO(SAMPLE_LOG.read_text())))
+    stored = json.loads(SAMPLE_RESULT.read_text())
+    timing = lambda d: {k: v for k, v in d.items() if k != "processing_ms"}  # noqa: E731 - wall-clock, varies run to run
+    assert timing(stored["summary"]) == timing(json.loads(json.dumps(fresh["summary"])))  # else rerun build_demo_sample.py
+    assert [i["fingerprint"] for i in stored["incidents"]] == [i["fingerprint"] for i in fresh["incidents"]]
+    keys = {k for i in stored["incidents"] for k in i["session_keys"][:25]}
+    assert {s["key"] for s in stored["sessions"]} == keys
+
+
+def test_demo_site_wide_cap(client, monkeypatch):
+    import app.main as main
+
+    monkeypatch.setattr(main, "DEMO_CAP_PER_HOUR", 2)
+    codes = [client.post("/api/auth/demo").status_code for _ in range(3)]
+    assert codes == [201, 201, 429]
+
+
+def test_demo_ipv6_visitors_share_a_limit_per_64():
+    from app.main import demo_throttle_key
+
+    assert demo_throttle_key("2001:db8:1:2:aaaa::1") == demo_throttle_key("2001:db8:1:2:bbbb::9") == "2001:db8:1:2::/64"
+    assert demo_throttle_key("203.0.113.7") == "203.0.113.7" and demo_throttle_key("unknown") == "unknown"
+
+
+def test_demo_uploads_are_throttled(client):
+    _, h = _demo(client)
+    codes = [
+        client.post("/api/analyses", files={"file": ("a.log", b"2024-01-01 10:00:00 INFO x\n")}, headers=h).status_code for _ in range(11)
+    ]
+    assert codes[:10] == [202] * 10 and codes[10] == 429
