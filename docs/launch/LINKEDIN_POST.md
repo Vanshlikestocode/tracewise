@@ -1,6 +1,7 @@
 # LinkedIn launch kit: Tracewise
 
-Status: **ready to post, not posted.** There's no LinkedIn integration connected in this environment, so nothing was published.
+Status: **posted on 2026-12-01** as a document post (7-slide carousel, `assets/launch/carousel.pdf`): https://www.linkedin.com/feed/update/urn:li:activity:7533391429671219200/
+The exact text that went out is in `docs/launch/linkedin_final.txt`.
 
 Attach `assets/launch/carousel.pdf` as a document. LinkedIn renders PDFs as a swipeable carousel. Alternatively, use `assets/launch/cover.png` as a single image.
 
