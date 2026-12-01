@@ -30,7 +30,7 @@ body{background:#0a0f14;color:#eadcc8;font-family:'IBM Plex Sans',system-ui,sans
 .serif{font-family:'IBM Plex Sans',sans-serif;font-weight:600;letter-spacing:-.025em}.mono{font-family:'IBM Plex Mono',monospace}
 .grad{color:#d9702e}
 .card{border:1px solid #213139;background:linear-gradient(180deg,#131d24,#0e151b);border-radius:22px}
-.eyebrow{font-family:'IBM Plex Mono',monospace;font-size:20px;letter-spacing:.2em;text-transform:uppercase;color:#7fb3b8}
+.eyebrow{font-family:'IBM Plex Sans',sans-serif;font-size:26px;font-weight:500;color:#7fb3b8}
 .logo{display:flex;align-items:center;gap:14px;font-weight:600;font-size:26px}
 .shot{border-radius:18px;border:1px solid #213139;box-shadow:0 40px 120px -30px rgba(0,0,0,.45);width:100%}
 .foot{position:absolute;bottom:48px;left:72px;right:72px;display:flex;justify-content:space-between;color:#667a7c;font-size:20px}
